@@ -1,0 +1,115 @@
+namespace pathfinder
+
+/// Helper untuk memverifikasi bahwa jalur yang ditemukan 100% valid:
+/// - dimulai dari `start` dan berakhir di `goal`
+/// - tidak pernah menginjak tembok
+/// - setiap langkah berturut-turut selalu bertetangga 1 kotak (Manhattan distance == 1)
+priv fn assert_valid_path(g: Grid, path: Vec<u64>, start: Pos, goal: Pos) {
+    assert path.len() >= 1
+    assert path[0] == g.index(start.row, start.col)
+    assert path[path.len() - 1] == g.index(goal.row, goal.col)
+
+    for idx in path {
+        assert g.is_walkable(idx)
+    }
+
+    if path.len() > 1 {
+        for i in 0..(path.len() - 1) {
+            let a = g.pos_of(path[i])
+            let b = g.pos_of(path[i + 1])
+            let dr = if a.row >= b.row { a.row - b.row } else { b.row - a.row }
+            let dc = if a.col >= b.col { a.col - b.col } else { b.col - a.col }
+            assert dr + dc == 1
+        }
+    }
+}
+
+test "grid stores cells and rejects walls as walkable" {
+    let g = Grid.new(5, 4)
+    assert g.len() == 20
+    assert g.get_cell(1, 2) == .Empty
+
+    g.set_cell(1, 2, .Wall)
+    g.set_cell(2, 3, .Mud)
+
+    assert g.get_cell(1, 2) == .Wall
+    assert !g.is_walkable(g.index(1, 2))
+    assert g.get_cell(2, 3) == .Mud
+    assert g.move_cost(g.index(2, 3)) == 5
+    assert g.move_cost(g.index(0, 0)) == 1
+}
+
+test "bfs finds straight shortest path on empty grid" {
+    let g = Grid.new(6, 5)
+    let start = Pos { row: 2, col: 0 }
+    let goal = Pos { row: 2, col: 5 }
+
+    let res = bfs(g, start, goal)
+    assert res.found
+    assert res.path.len() == 6
+    assert_valid_path(g, res.path, start, goal)
+}
+
+test "bfs handles start equal to goal" {
+    let g = Grid.new(4, 4)
+    let p = Pos { row: 1, col: 1 }
+
+    let res = bfs(g, p, p)
+    assert res.found
+    assert res.path.len() == 1
+    assert res.visited.len() == 1
+    assert_valid_path(g, res.path, p, p)
+}
+
+test "bfs navigates around a vertical wall" {
+    // Grid 5x5 dengan tembok di kolom 2 (baris 0..3), celah hanya di baris 4
+    let g = Grid.new(5, 5)
+    for r in 0..4 {
+        g.set_cell(r, 2, .Wall)
+    }
+
+    let start = Pos { row: 0, col: 0 }
+    let goal = Pos { row: 0, col: 4 }
+
+    let res = bfs(g, start, goal)
+    assert res.found
+    // Harus turun 4, kanan 4, naik 4 = 12 langkah (13 sel termasuk start)
+    assert res.path.len() == 13
+    assert_valid_path(g, res.path, start, goal)
+}
+
+test "bfs returns not found when goal is completely walled off" {
+    let g = Grid.new(5, 5)
+    // Tembok penuh membelah kolom 2 dari atas sampai bawah
+    for r in 0..5 {
+        g.set_cell(r, 2, .Wall)
+    }
+
+    let start = Pos { row: 2, col: 0 }
+    let goal = Pos { row: 2, col: 4 }
+
+    let res = bfs(g, start, goal)
+    assert !res.found
+    assert res.path.is_empty()
+    // Semua 10 sel di sisi kiri tembok (5 baris x 2 kolom) seharusnya sempat dijelajahi
+    assert res.visited.len() == 10
+}
+
+test "bfs picks shorter route when two routes exist" {
+    // Grid 7x5 dengan dua celah di kolom 3:
+    // - celah atas di baris 1 (lebih dekat dari start/goal di baris 1)
+    // - celah bawah di baris 4 (lebih jauh)
+    let g = Grid.new(7, 5)
+    g.set_cell(0, 3, .Wall)
+    g.set_cell(2, 3, .Wall)
+    g.set_cell(3, 3, .Wall)
+
+    let start = Pos { row: 1, col: 1 }
+    let goal = Pos { row: 1, col: 5 }
+
+    let res = bfs(g, start, goal)
+    assert res.found
+    // Langsung lurus lewat (1,3): 4 langkah = 5 sel
+    assert res.path.len() == 5
+    assert_valid_path(g, res.path, start, goal)
+}

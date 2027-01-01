@@ -1,0 +1,51 @@
+namespace pathfinder
+
+/// Jenis kotak (sel) pada grid pathfinding.
+/// Disimpan sebagai byte (u8) di dalam Grid supaya nanti gampang
+/// dikirim langsung dari/ke JavaScript lewat WebAssembly.
+@derive(Copy, Eq, Show)
+pub enum Cell {
+    Empty
+    Wall
+    Mud
+}
+
+pub fn Cell.to_byte(c: Cell) -> u8 {
+    match c {
+        .Empty => 0
+        .Wall => 1
+        .Mud => 2
+    }
+}
+
+pub fn Cell.from_byte(b: u8) -> Cell {
+    match b {
+        1 => .Wall
+        2 => .Mud
+        _ => .Empty
+    }
+}
+
+/// Koordinat 2D pada papan grid (baris dan kolom, mulai dari 0).
+@derive(Copy, Eq, Show)
+pub struct Pos {
+    pub row: u64
+    pub col: u64
+}
+
+/// Hasil pencarian jalur yang dikembalikan oleh algoritma (BFS, DFS, Dijkstra, A*).
+pub struct SearchResult {
+    pub found: bool
+    /// Urutan indeks sel yang dijelajahi (untuk animasi menyebar di web).
+    pub visited: Vec<u64>
+    /// Daftar indeks sel dari Start sampai Goal (kosong jika tidak ada jalan).
+    pub path: Vec<u64>
+}
+
+pub fn SearchResult.not_found(move visited: Vec<u64>) -> SearchResult {
+    SearchResult {
+        found: false
+        visited
+        path: []
+    }
+}

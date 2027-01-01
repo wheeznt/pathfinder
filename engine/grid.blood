@@ -1,0 +1,116 @@
+namespace pathfinder
+
+/// Papan 2D disimpan sebagai Vec<u8> 1D (row-major: idx = row * width + col).
+/// Bentuk 1D lebih cepat di memori dan langsung cocok dengan Uint8Array di WebAssembly.
+pub struct Grid {
+    pub width: u64
+    pub height: u64
+    pub cells: Vec<u8>
+}
+
+pub fn Grid.new(width: u64, height: u64) -> Grid {
+    let total = width * height
+    Grid {
+        width
+        height
+        cells: Vec.filled(total, Cell.Empty.to_byte())
+    }
+}
+
+pub fn Grid.from_cells(width: u64, height: u64, move cells: Vec<u8>) -> Grid {
+    Grid {
+        width
+        height
+        cells
+    }
+}
+
+pub fn Grid.len(g: Grid) -> u64 {
+    g.width * g.height
+}
+
+pub fn Grid.in_bounds(g: Grid, row: u64, col: u64) -> bool {
+    row < g.height && col < g.width
+}
+
+pub fn Grid.index(g: Grid, row: u64, col: u64) -> u64 {
+    row * g.width + col
+}
+
+pub fn Grid.pos_of(g: Grid, idx: u64) -> Pos {
+    Pos {
+        row: idx / g.width
+        col: idx % g.width
+    }
+}
+
+pub fn Grid.get_cell(g: Grid, row: u64, col: u64) -> Cell {
+    if !g.in_bounds(row, col) {
+        return .Wall
+    }
+    Cell.from_byte(g.cells[g.index(row, col)])
+}
+
+pub fn Grid.set_cell(mut g: Grid, row: u64, col: u64, cell: Cell) {
+    if g.in_bounds(row, col) {
+        let i = g.index(row, col)
+        g.cells[i] = cell.to_byte()
+    }
+}
+
+pub fn Grid.is_walkable(g: Grid, idx: u64) -> bool {
+    if idx >= g.cells.len() {
+        return false
+    }
+    Cell.from_byte(g.cells[idx]) != .Wall
+}
+
+/// Biaya langkah masuk ke sel: Lumpur butuh 5 langkah, sel biasa butuh 1.
+/// (Akan dipakai oleh Dijkstra & A* di Tahap 3.)
+pub fn Grid.move_cost(g: Grid, idx: u64) -> u64 {
+    if idx >= g.cells.len() {
+        return 0
+    }
+    match Cell.from_byte(g.cells[idx]) {
+        .Mud => 5
+        _ => 1
+    }
+}
+
+/// Mengembalikan daftar indeks tetangga 4 arah (Atas, Kanan, Bawah, Kiri)
+/// yang masih di dalam batas grid dan bukan tembok.
+pub fn Grid.neighbors(g: Grid, idx: u64) -> Vec<u64> {
+    let p = g.pos_of(idx)
+    let out: Vec<u64> = Vec.with_capacity(4)
+
+    // Atas
+    if p.row > 0 {
+        let up = g.index(p.row - 1, p.col)
+        if g.is_walkable(up) {
+            out.push(up)
+        }
+    }
+    // Kanan
+    if p.col + 1 < g.width {
+        let right = g.index(p.row, p.col + 1)
+        if g.is_walkable(right) {
+            out.push(right)
+        }
+    }
+    // Bawah
+    if p.row + 1 < g.height {
+        let down = g.index(p.row + 1, p.col)
+        if g.is_walkable(down) {
+            out.push(down)
+        }
+    }
+    // Kiri
+    if p.col > 0 {
+        let left = g.index(p.row, p.col - 1)
+        if g.is_walkable(left) {
+            out.push(left)
+        }
+    }
+
+    out
+}

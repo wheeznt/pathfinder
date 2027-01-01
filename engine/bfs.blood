@@ -1,0 +1,86 @@
+namespace pathfinder
+
+/// Nilai penanda "tidak punya parent" untuk array parent.
+priv fn no_parent() -> u64 {
+    std.u64.MAX
+}
+
+/// Merangkai ulang jalur dari `goal` mundur ke `start` menggunakan tabel `parent`,
+/// lalu membalik urutannya supaya menjadi [start, ..., goal].
+pub fn reconstruct_path(parent: Vec<u64>, start: u64, goal: u64) -> Vec<u64> {
+    let reversed: Vec<u64> = []
+    let cur = goal
+    let none = no_parent()
+
+    while cur != none && cur != start {
+        reversed.push(cur)
+        cur = parent[cur]
+    }
+
+    if cur != start {
+        return []
+    }
+
+    reversed.push(start)
+
+    // Balik urutan agar mulai dari `start` ke `goal`
+    let n = reversed.len()
+    let path: Vec<u64> = Vec.with_capacity(n)
+    let i = n
+    while i > 0 {
+        i -= 1
+        path.push(reversed[i])
+    }
+    path
+}
+
+/// Breadth-First Search (BFS): menjelajah lapis demi lapis menggunakan Queue (FIFO).
+/// Dijamin menemukan jalur terpendek (berdasarkan jumlah kotak) pada grid tanpa bobot.
+pub fn bfs(g: Grid, start: Pos, goal: Pos) -> SearchResult {
+    let total = g.len()
+    if total == 0 || !g.in_bounds(start.row, start.col) || !g.in_bounds(goal.row, goal.col) {
+        return SearchResult.not_found([])
+    }
+
+    let start_idx = g.index(start.row, start.col)
+    let goal_idx = g.index(goal.row, goal.col)
+
+    if !g.is_walkable(start_idx) || !g.is_walkable(goal_idx) {
+        return SearchResult.not_found([])
+    }
+
+    let seen: Vec<bool> = Vec.filled(total, false)
+    let parent: Vec<u64> = Vec.filled(total, no_parent())
+    let queue: Vec<u64> = Vec.with_capacity(total)
+    let visited: Vec<u64> = Vec.with_capacity(total)
+
+    seen[start_idx] = true
+    queue.push(start_idx)
+
+    let head: u64 = 0
+    while head < queue.len() {
+        let cur = queue[head]
+        head += 1
+        visited.push(cur)
+
+        if cur == goal_idx {
+            let path = reconstruct_path(parent, start_idx, goal_idx)
+            return SearchResult {
+                found: true
+                visited
+                path
+            }
+        }
+
+        let nbs = g.neighbors(cur)
+        for nxt in nbs {
+            if !seen[nxt] {
+                seen[nxt] = true
+                parent[nxt] = cur
+                queue.push(nxt)
+            }
+        }
+    }
+
+    SearchResult.not_found(move visited)
+}
