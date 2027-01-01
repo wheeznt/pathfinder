@@ -20,6 +20,12 @@ export interface SolveOutput {
   found: boolean
   visited: Uint32Array
   path: Uint32Array
+  totalCost: number
+  computeMs: number
+}
+
+export interface MazeOutput {
+  cells: Uint8Array
   computeMs: number
 }
 
@@ -44,6 +50,14 @@ interface BloodWasmExports {
     pathLen: number,
     countsPtr: number,
     countsLen: number,
+  ) => number
+  wasm_generate_maze: (
+    width: number,
+    height: number,
+    seedLo: number,
+    seedHi: number,
+    outCellsPtr: number,
+    outCellsLen: number,
   ) => number
 }
 
@@ -92,7 +106,7 @@ export class PathfinderEngine {
     const e = this.exports
     const cellsBytes = total
     const idxBufBytes = total * 4
-    const countsBytes = 8 // 2 x u32
+    const countsBytes = 12 // 3 x u32 (visitedLen, pathLen, totalCost)
 
     const cellsPtr = e.blood_alloc(cellsBytes, 16) >>> 0
     const visitedPtr = e.blood_alloc(idxBufBytes, 16) >>> 0
@@ -108,10 +122,8 @@ export class PathfinderEngine {
     }
 
     try {
-      // Salin grid JS ke memori linear WASM
       new Uint8Array(e.memory.buffer, cellsPtr, total).set(cells.subarray(0, total))
 
-      // Panggil fungsi Blood yang di-export dan ukur waktu eksekusi murninya
       const t0 = performance.now()
       const foundFlag =
         e.wasm_solve(
@@ -129,16 +141,15 @@ export class PathfinderEngine {
           pathPtr,
           total,
           countsPtr,
-          2,
+          3,
         ) >>> 0
       const computeMs = performance.now() - t0
 
-      // Refresh view memory.buffer (aman jika WASM memicu memory.grow)
-      const counts = new Uint32Array(e.memory.buffer, countsPtr, 2)
+      const counts = new Uint32Array(e.memory.buffer, countsPtr, 3)
       const visitedLen = counts[0]
       const pathLen = counts[1]
+      const totalCost = counts[2]
 
-      // Copy hasil ke array JS sebelum membebaskan memori WASM
       const visited = new Uint32Array(e.memory.buffer, visitedPtr, visitedLen).slice()
       const path = new Uint32Array(e.memory.buffer, pathPtr, pathLen).slice()
 
@@ -146,6 +157,7 @@ export class PathfinderEngine {
         found: foundFlag === 1,
         visited,
         path,
+        totalCost,
         computeMs,
       }
     } finally {
@@ -153,6 +165,33 @@ export class PathfinderEngine {
       e.blood_free(visitedPtr, idxBufBytes)
       e.blood_free(pathPtr, idxBufBytes)
       e.blood_free(countsPtr, countsBytes)
+    }
+  }
+
+  generateMaze(width: number, height: number): MazeOutput {
+    const total = width * height
+    const e = this.exports
+    const outPtr = e.blood_alloc(total, 16) >>> 0
+    if (!outPtr) {
+      throw new Error('Alokasi memori Blood WASM gagal untuk maze')
+    }
+
+    // Seed 64-bit acak dipecah jadi 2 angka u32 agar bebas BigInt
+    const seedLo = (Math.floor(Math.random() * 0xffffffff) ^ Date.now()) >>> 0
+    const seedHi = Math.floor(Math.random() * 0xffffffff) >>> 0
+
+    try {
+      const t0 = performance.now()
+      const ok = e.wasm_generate_maze(width, height, seedLo, seedHi, outPtr, total) >>> 0
+      const computeMs = performance.now() - t0
+      if (ok !== 1) {
+        throw new Error('Blood WASM gagal membuat labirin')
+      }
+
+      const cells = new Uint8Array(e.memory.buffer, outPtr, total).slice()
+      return { cells, computeMs }
+    } finally {
+      e.blood_free(outPtr, total)
     }
   }
 }

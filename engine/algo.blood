@@ -1,0 +1,152 @@
+namespace pathfinder
+
+/// Jarak Manhattan |r1 - r2| + |c1 - c2| sebagai heuristik admissible untuk A*.
+pub fn manhattan(a: Pos, b: Pos) -> u64 {
+    let dr = if a.row >= b.row { a.row - b.row } else { b.row - a.row }
+    let dc = if a.col >= b.col { a.col - b.col } else { b.col - a.col }
+    dr + dc
+}
+
+/// Menghitung total bobot (biaya tempuh) dari sebuah jalur.
+/// Kotak biasa = 1, Lumpur = 5. Kotak Start tidak dihitung sebagai langkah.
+pub fn path_cost(g: Grid, path: Vec<u64>) -> u64 {
+    if path.len() <= 1 {
+        return 0
+    }
+    let total: u64 = 0
+    for i in 1..path.len() {
+        total += g.move_cost(path[i])
+    }
+    total
+}
+
+/// Depth-First Search (DFS): menyelam sedalam mungkin memakai Stack (LIFO).
+/// Cepat menemukan jalan, tetapi TIDAK menjamin jalur terpendek.
+pub fn dfs(g: Grid, start: Pos, goal: Pos) -> SearchResult {
+    let total = g.len()
+    if total == 0 || !g.in_bounds(start.row, start.col) || !g.in_bounds(goal.row, goal.col) {
+        return SearchResult.not_found([])
+    }
+
+    let start_idx = g.index(start.row, start.col)
+    let goal_idx = g.index(goal.row, goal.col)
+
+    if !g.is_walkable(start_idx) || !g.is_walkable(goal_idx) {
+        return SearchResult.not_found([])
+    }
+
+    let seen: Vec<bool> = Vec.filled(total, false)
+    let parent: Vec<u64> = Vec.filled(total, std.u64.MAX)
+    let stack: Vec<u64> = Vec.with_capacity(total)
+    let visited: Vec<u64> = Vec.with_capacity(total)
+
+    stack.push(start_idx)
+
+    while !stack.is_empty() {
+        let cur = stack.pop() catch { NotFound {} => break }
+        if seen[cur] {
+            continue
+        }
+        seen[cur] = true
+        visited.push(cur)
+
+        if cur == goal_idx {
+            let path = reconstruct_path(parent, start_idx, goal_idx)
+            return SearchResult {
+                found: true
+                visited
+                path
+            }
+        }
+
+        // Push tetangga dari belakang agar urutan eksplorasi tetap Atas -> Kanan -> Bawah -> Kiri
+        let nbs = g.neighbors(cur)
+        let k = nbs.len()
+        while k > 0 {
+            k -= 1
+            let nxt = nbs[k]
+            if !seen[nxt] {
+                parent[nxt] = cur
+                stack.push(nxt)
+            }
+        }
+    }
+
+    SearchResult.not_found(move visited)
+}
+
+/// Implementasi bersama untuk Dijkstra (use_heuristic = false) dan A* (use_heuristic = true).
+priv fn weighted_search(g: Grid, start: Pos, goal: Pos, use_heuristic: bool) -> SearchResult {
+    let total = g.len()
+    if total == 0 || !g.in_bounds(start.row, start.col) || !g.in_bounds(goal.row, goal.col) {
+        return SearchResult.not_found([])
+    }
+
+    let start_idx = g.index(start.row, start.col)
+    let goal_idx = g.index(goal.row, goal.col)
+
+    if !g.is_walkable(start_idx) || !g.is_walkable(goal_idx) {
+        return SearchResult.not_found([])
+    }
+
+    let inf = std.u64.MAX
+    let dist: Vec<u64> = Vec.filled(total, inf)
+    let closed: Vec<bool> = Vec.filled(total, false)
+    let parent: Vec<u64> = Vec.filled(total, inf)
+    let visited: Vec<u64> = Vec.with_capacity(total)
+    let open = MinHeap.with_capacity(total)
+
+    dist[start_idx] = 0
+    let start_h = if use_heuristic { manhattan(start, goal) } else { 0 }
+    open.push(HeapNode { priority: start_h, idx: start_idx })
+
+    while !open.is_empty() {
+        let .Some(node) = open.pop() else { break }
+        let cur = node.idx
+
+        if closed[cur] {
+            continue
+        }
+        closed[cur] = true
+        visited.push(cur)
+
+        if cur == goal_idx {
+            let path = reconstruct_path(parent, start_idx, goal_idx)
+            return SearchResult {
+                found: true
+                visited
+                path
+            }
+        }
+
+        let cur_dist = dist[cur]
+        let nbs = g.neighbors(cur)
+        for nxt in nbs {
+            if closed[nxt] {
+                continue
+            }
+            let step_cost = g.move_cost(nxt)
+            let next_g = cur_dist + step_cost
+            if next_g < dist[nxt] {
+                dist[nxt] = next_g
+                parent[nxt] = cur
+                let h = if use_heuristic { manhattan(g.pos_of(nxt), goal) } else { 0 }
+                open.push(HeapNode { priority: next_g + h, idx: nxt })
+            }
+        }
+    }
+
+    SearchResult.not_found(move visited)
+}
+
+/// Dijkstra: memakai Min-Heap untuk mencari jalur dengan total bobot (cost) terkecil.
+/// Otomatis menghindari Lumpur (5x) jika jalan memutar lebih murah.
+pub fn dijkstra(g: Grid, start: Pos, goal: Pos) -> SearchResult {
+    weighted_search(g, start, goal, false)
+}
+
+/// A* (A-Star): seperti Dijkstra, ditambah heuristik Manhattan agar eksplorasi langsung mengarah ke Goal.
+/// Tetap menjamin jalur termurah, tapi mengecek kotak jauh lebih sedikit.
+pub fn astar(g: Grid, start: Pos, goal: Pos) -> SearchResult {
+    weighted_search(g, start, goal, true)
+}

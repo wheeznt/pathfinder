@@ -1,0 +1,83 @@
+namespace pathfinder
+
+/// Elemen di dalam Min-Heap (Priority Queue) untuk algoritma Dijkstra dan A*.
+@derive(Copy, Eq, Show)
+pub struct HeapNode {
+    pub priority: u64
+    pub idx: u64
+}
+
+/// Binary Min-Heap: mengambil elemen dengan `priority` terkecil dalam O(log N).
+pub struct MinHeap {
+    pub data: Vec<HeapNode>
+}
+
+pub fn MinHeap.new() -> MinHeap {
+    MinHeap { data: [] }
+}
+
+pub fn MinHeap.with_capacity(cap: u64) -> MinHeap {
+    MinHeap { data: Vec.with_capacity(cap) }
+}
+
+pub fn MinHeap.is_empty(h: MinHeap) -> bool {
+    h.data.is_empty()
+}
+
+pub fn MinHeap.len(h: MinHeap) -> u64 {
+    h.data.len()
+}
+
+pub fn MinHeap.push(mut h: MinHeap, node: HeapNode) {
+    h.data.push(node)
+    let i = h.data.len() - 1
+    while i > 0 {
+        let parent = (i - 1) / 2
+        if h.data[i].priority < h.data[parent].priority {
+            let tmp = h.data[i]
+            h.data[i] = h.data[parent]
+            h.data[parent] = tmp
+            i = parent
+        } else {
+            break
+        }
+    }
+}
+
+pub fn MinHeap.pop(mut h: MinHeap) -> Option<HeapNode> {
+    if h.data.is_empty() {
+        return .None
+    }
+
+    let top = h.data[0]
+    let last = h.data.pop() catch { NotFound {} => return .None }
+
+    if !h.data.is_empty() {
+        h.data[0] = last
+        let i: u64 = 0
+        let len = h.data.len()
+
+        while true {
+            let left = 2 * i + 1
+            let right = 2 * i + 2
+            let smallest = i
+
+            if left < len && h.data[left].priority < h.data[smallest].priority {
+                smallest = left
+            }
+            if right < len && h.data[right].priority < h.data[smallest].priority {
+                smallest = right
+            }
+            if smallest == i {
+                break
+            }
+
+            let tmp = h.data[i]
+            h.data[i] = h.data[smallest]
+            h.data[smallest] = tmp
+            i = smallest
+        }
+    }
+
+    .Some(top)
+}

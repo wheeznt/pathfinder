@@ -8,7 +8,7 @@ export interface GridCanvasCallbacks {
 
 /**
  * Renderer HTML5 <canvas> 60 FPS untuk papan grid pathfinding.
- * Bertanggung jawab atas gambar grid, animasi warna, dan interaksi mouse/sentuh.
+ * Mendukung Tembok, Lumpur berbobot 5x, drag Start/Goal, dan animasi jalur.
  */
 export class GridCanvas {
   public readonly cols: number
@@ -16,6 +16,7 @@ export class GridCanvas {
   public readonly cells: Uint8Array
   public start: Pos
   public goal: Pos
+  public brush: CellType = CellType.Wall
 
   private readonly canvas: HTMLCanvasElement
   private readonly host: HTMLElement
@@ -64,8 +65,11 @@ export class GridCanvas {
 
   public seedDemoObstacle(): void {
     this.cells.fill(CellType.Empty)
-    const wallCol1 = Math.floor(this.cols * 0.38)
-    const wallCol2 = Math.floor(this.cols * 0.62)
+    this.start = { row: Math.floor(this.rows / 2), col: 3 }
+    this.goal = { row: Math.floor(this.rows / 2), col: this.cols - 4 }
+
+    const wallCol1 = Math.floor(this.cols * 0.36)
+    const wallCol2 = Math.floor(this.cols * 0.64)
 
     for (let r = 2; r < this.rows - 2; r++) {
       if (r !== this.rows - 4) {
@@ -76,8 +80,25 @@ export class GridCanvas {
       }
     }
 
+    // Area lumpur di tengah agar perbandingan BFS vs Dijkstra/A* langsung terasa
+    const midRow = Math.floor(this.rows / 2)
+    for (let r = midRow - 2; r <= midRow + 2; r++) {
+      for (let c = wallCol1 + 2; c <= wallCol2 - 2; c++) {
+        this.cells[this.indexOf(r, c)] = CellType.Mud
+      }
+    }
+
     this.cells[this.indexOf(this.start.row, this.start.col)] = CellType.Empty
     this.cells[this.indexOf(this.goal.row, this.goal.col)] = CellType.Empty
+  }
+
+  public applyGeneratedMaze(mazeCells: Uint8Array): void {
+    this.cells.set(mazeCells.subarray(0, this.cells.length))
+    this.start = { row: 1, col: 1 }
+    this.goal = { row: this.rows - 2, col: this.cols - 2 }
+    this.cells[this.indexOf(this.start.row, this.start.col)] = CellType.Empty
+    this.cells[this.indexOf(this.goal.row, this.goal.col)] = CellType.Empty
+    this.clearOverlay()
   }
 
   public clearWalls(): void {
@@ -143,15 +164,31 @@ export class GridCanvas {
         const i = this.indexOf(r, c)
         const x = c * s
         const y = r * s
+        const cell = this.cells[i]
 
-        if (this.cells[i] === CellType.Wall) {
+        if (cell === CellType.Wall) {
           ctx.fillStyle = '#cbd5e1'
           this.fillRoundedRect(x + pad, y + pad, s - pad * 2, s - pad * 2, 3)
           continue
         }
 
+        if (cell === CellType.Mud) {
+          ctx.fillStyle = '#78350f'
+          this.fillRoundedRect(x + 1, y + 1, s - 2, s - 2, 2)
+          // Tekstur titik halus supaya lumpur mudah dibedakan dari jalur emas
+          ctx.fillStyle = 'rgba(251, 191, 36, 0.25)'
+          const dot = Math.max(2, Math.floor(s * 0.14))
+          ctx.fillRect(x + s * 0.24, y + s * 0.26, dot, dot)
+          ctx.fillRect(x + s * 0.62, y + s * 0.58, dot, dot)
+        }
+
         if (this.visitedSet.has(i) && !this.pathSet.has(i)) {
-          ctx.fillStyle = i === this.frontierIdx ? '#38bdf8' : 'rgba(56, 189, 248, 0.30)'
+          ctx.fillStyle =
+            i === this.frontierIdx
+              ? '#38bdf8'
+              : cell === CellType.Mud
+                ? 'rgba(56, 189, 248, 0.42)'
+                : 'rgba(56, 189, 248, 0.28)'
           ctx.fillRect(x + 1, y + 1, s - 2, s - 2)
         }
 
@@ -180,7 +217,7 @@ export class GridCanvas {
 
     // Smooth path connector line
     if (this.pathSequence.length >= 2) {
-      ctx.strokeStyle = 'rgba(254, 243, 199, 0.85)'
+      ctx.strokeStyle = 'rgba(254, 243, 199, 0.9)'
       ctx.lineWidth = Math.max(2, Math.floor(s * 0.14))
       ctx.lineCap = 'round'
       ctx.lineJoin = 'round'
@@ -265,7 +302,7 @@ export class GridCanvas {
     if (this.samePos(cell, this.start) || this.samePos(cell, this.goal)) return
 
     const i = this.indexOf(cell.row, cell.col)
-    const nextVal = this.dragMode === 'erase' ? CellType.Empty : CellType.Wall
+    const nextVal = this.dragMode === 'erase' ? CellType.Empty : this.brush
     if (this.cells[i] !== nextVal) {
       this.cells[i] = nextVal
       this.callbacks.onGridMutated()
@@ -285,7 +322,7 @@ export class GridCanvas {
         this.dragMode = 'goal'
       } else {
         const cur = this.cells[this.indexOf(cell.row, cell.col)]
-        this.dragMode = cur === CellType.Wall ? 'erase' : 'draw'
+        this.dragMode = cur === this.brush ? 'erase' : 'draw'
         this.applyDrag(cell)
       }
     })

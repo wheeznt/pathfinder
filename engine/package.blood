@@ -2,6 +2,6 @@ Package {
     name: "pathfinder"
     version: "0.1.0"
     ffi: Ffi {
-        symbols: ["wasm_solve"]
+        symbols: ["wasm_solve", "wasm_generate_maze"]
     }
 }

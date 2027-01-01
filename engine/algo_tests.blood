@@ -1,0 +1,128 @@
+namespace pathfinder
+
+/// Helper untuk memverifikasi validitas jalur pada semua algoritma.
+priv fn check_path_valid(g: Grid, path: Vec<u64>, start: Pos, goal: Pos) {
+    assert path.len() >= 1
+    assert path[0] == g.index(start.row, start.col)
+    assert path[path.len() - 1] == g.index(goal.row, goal.col)
+
+    for idx in path {
+        assert g.is_walkable(idx)
+    }
+
+    if path.len() > 1 {
+        for i in 0..(path.len() - 1) {
+            let a = g.pos_of(path[i])
+            let b = g.pos_of(path[i + 1])
+            assert manhattan(a, b) == 1
+        }
+    }
+}
+
+test "min heap pops priorities in ascending order" {
+    let h = MinHeap.new()
+    h.push(HeapNode { priority: 20, idx: 1 })
+    h.push(HeapNode { priority: 5, idx: 2 })
+    h.push(HeapNode { priority: 15, idx: 3 })
+    h.push(HeapNode { priority: 1, idx: 4 })
+    h.push(HeapNode { priority: 5, idx: 5 })
+
+    assert h.len() == 5
+
+    let .Some(n1) = h.pop() else {
+        assert false
+        return
+    }
+    let .Some(n2) = h.pop() else {
+        assert false
+        return
+    }
+    let .Some(n3) = h.pop() else {
+        assert false
+        return
+    }
+    let .Some(n4) = h.pop() else {
+        assert false
+        return
+    }
+    let .Some(n5) = h.pop() else {
+        assert false
+        return
+    }
+
+    assert n1.priority == 1
+    assert n2.priority == 5
+    assert n3.priority == 5
+    assert n4.priority == 15
+    assert n5.priority == 20
+    assert h.is_empty()
+}
+
+test "dfs finds a valid path around obstacles" {
+    let g = Grid.new(6, 5)
+    for r in 0..4 {
+        g.set_cell(r, 3, .Wall)
+    }
+
+    let start = Pos { row: 0, col: 0 }
+    let goal = Pos { row: 0, col: 5 }
+
+    let res = dfs(g, start, goal)
+    assert res.found
+    check_path_valid(g, res.path, start, goal)
+}
+
+test "dijkstra and astar avoid heavy mud when detour is cheaper" {
+    // Grid 7x3:
+    // Baris 1 (tengah): jalan lurus dari (1,0) ke (1,6) penuh Lumpur (5 kotak x cost 5 = 25 + 1 = 26)
+    // Baris 0 (atas): jalan memutar biasa (naik 1, kanan 6, turun 1 = 8 langkah x cost 1 = 8)
+    let g = Grid.new(7, 3)
+    for c in 1..6 {
+        g.set_cell(1, c, .Mud)
+    }
+
+    let start = Pos { row: 1, col: 0 }
+    let goal = Pos { row: 1, col: 6 }
+
+    let res_bfs = bfs(g, start, goal)
+    let res_dij = dijkstra(g, start, goal)
+    let res_astar = astar(g, start, goal)
+
+    assert res_bfs.found
+    assert res_dij.found
+    assert res_astar.found
+
+    check_path_valid(g, res_dij.path, start, goal)
+    check_path_valid(g, res_astar.path, start, goal)
+
+    // BFS cuek menerobos lumpur (cost tinggi = 26)
+    assert path_cost(g, res_bfs.path) == 26
+    // Dijkstra & A* memutar lewat sel biasa (cost optimal = 8)
+    assert path_cost(g, res_dij.path) == 8
+    assert path_cost(g, res_astar.path) == 8
+}
+
+test "astar visits fewer nodes than dijkstra on open grid" {
+    let g = Grid.new(15, 11)
+    let start = Pos { row: 5, col: 1 }
+    let goal = Pos { row: 5, col: 13 }
+
+    let res_dij = dijkstra(g, start, goal)
+    let res_astar = astar(g, start, goal)
+
+    assert res_dij.found
+    assert res_astar.found
+    assert path_cost(g, res_dij.path) == path_cost(g, res_astar.path)
+    // Heuristik Manhattan membuat A* langsung menuju Goal tanpa menyebar ke belakang
+    assert res_astar.visited.len() < res_dij.visited.len()
+}
+
+test "generated maze is always solvable between corners" {
+    let g = generate_maze(21, 13, 42)
+    let start = Pos { row: 1, col: 1 }
+    let goal = Pos { row: 11, col: 19 }
+
+    let res = astar(g, start, goal)
+    assert res.found
+    check_path_valid(g, res.path, start, goal)
+}

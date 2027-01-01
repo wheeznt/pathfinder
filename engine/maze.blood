@@ -1,0 +1,128 @@
+namespace pathfinder
+
+/// Generator angka acak deterministik ringan (xorshift64) agar jalan murni di WebAssembly
+/// tanpa perlu memanggil sistem operasi.
+@derive(Copy)
+priv struct Rng {
+    priv state: u64
+}
+
+priv fn Rng.new(seed: u64) -> Rng {
+    let s = if seed == 0 { 0x9E3779B97F4A7C15 } else { seed }
+    Rng { state: s }
+}
+
+priv fn Rng.next_u64(mut r: Rng) -> u64 {
+    let x = r.state
+    x ^= x << 13
+    x ^= x >> 7
+    x ^= x << 17
+    r.state = x
+    x
+}
+
+priv fn Rng.next_range(mut r: Rng, bound: u64) -> u64 {
+    if bound <= 1 {
+        return 0
+    }
+    r.next_u64() % bound
+}
+
+/// Membuat labirin acak menggunakan algoritma Recursive Backtracker (DFS iteratif)
+/// lalu membuka beberapa celah tambahan agar muncul banyak rute (menarik untuk membandingkan BFS/DFS/A*).
+pub fn generate_maze(width: u64, height: u64, seed: u64) -> Grid {
+    let g = Grid.new(width, height)
+    if width < 3 || height < 3 {
+        return g
+    }
+
+    // Awalnya penuhi seluruh grid dengan tembok
+    for r in 0..height {
+        for c in 0..width {
+            g.set_cell(r, c, .Wall)
+        }
+    }
+
+    let rng = Rng.new(seed)
+    let stack: Vec<Pos> = Vec.with_capacity(width * height)
+
+    g.set_cell(1, 1, .Empty)
+    stack.push(Pos { row: 1, col: 1 })
+
+    while !stack.is_empty() {
+        let cur = stack[stack.len() - 1]
+        // Cari kandidat 2 langkah yang masih berupa tembok
+        let cand_r: Vec<u64> = Vec.with_capacity(4)
+        let cand_c: Vec<u64> = Vec.with_capacity(4)
+        let wall_r: Vec<u64> = Vec.with_capacity(4)
+        let wall_c: Vec<u64> = Vec.with_capacity(4)
+
+        // Atas (-2, 0)
+        if cur.row >= 3 {
+            let nr = cur.row - 2
+            if g.get_cell(nr, cur.col) == .Wall {
+                cand_r.push(nr)
+                cand_c.push(cur.col)
+                wall_r.push(cur.row - 1)
+                wall_c.push(cur.col)
+            }
+        }
+        // Bawah (+2, 0)
+        if cur.row + 2 < height - 1 {
+            let nr = cur.row + 2
+            if g.get_cell(nr, cur.col) == .Wall {
+                cand_r.push(nr)
+                cand_c.push(cur.col)
+                wall_r.push(cur.row + 1)
+                wall_c.push(cur.col)
+            }
+        }
+        // Kiri (0, -2)
+        if cur.col >= 3 {
+            let nc = cur.col - 2
+            if g.get_cell(cur.row, nc) == .Wall {
+                cand_r.push(cur.row)
+                cand_c.push(nc)
+                wall_r.push(cur.row)
+                wall_c.push(cur.col - 1)
+            }
+        }
+        // Kanan (0, +2)
+        if cur.col + 2 < width - 1 {
+            let nc = cur.col + 2
+            if g.get_cell(cur.row, nc) == .Wall {
+                cand_r.push(cur.row)
+                cand_c.push(nc)
+                wall_r.push(cur.row)
+                wall_c.push(cur.col + 1)
+            }
+        }
+
+        if cand_r.is_empty() {
+            let _ = stack.pop() catch { NotFound {} => break }
+        } else {
+            let pick = rng.next_range(cand_r.len())
+            g.set_cell(wall_r[pick], wall_c[pick], .Empty)
+            g.set_cell(cand_r[pick], cand_c[pick], .Empty)
+            stack.push(Pos { row: cand_r[pick], col: cand_c[pick] })
+        }
+    }
+
+    // Buka sedikit tembok internal agar ada beberapa cabang/rute alternatif
+    // (membuat perbedaan BFS/A* vs DFS terlihat jelas!)
+    let extra = (width * height) / 26
+    let inner_h = height - 2
+    let inner_w = width - 2
+    for _ in 0..extra {
+        let r = 1 + rng.next_range(inner_h)
+        let c = 1 + rng.next_range(inner_w)
+        if g.get_cell(r, c) == .Wall {
+            g.set_cell(r, c, .Empty)
+        }
+    }
+
+    // Pastikan sudut awal dan akhir selalu terbuka
+    g.set_cell(1, 1, .Empty)
+    g.set_cell(height - 2, width - 2, .Empty)
+    g
+}
