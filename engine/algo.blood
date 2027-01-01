@@ -1,6 +1,6 @@
 namespace pathfinder
 
-/// Jarak Manhattan |r1 - r2| + |c1 - c2| sebagai heuristik admissible untuk A*.
+/// Jarak Manhattan |r1 - r2| + |c1 - c2| sebagai heuristik admissible untuk A* & Greedy.
 pub fn manhattan(a: Pos, b: Pos) -> u64 {
     let dr = if a.row >= b.row { a.row - b.row } else { b.row - a.row }
     let dc = if a.col >= b.col { a.col - b.col } else { b.col - a.col }
@@ -149,4 +149,180 @@ pub fn dijkstra(g: Grid, start: Pos, goal: Pos) -> SearchResult {
 /// Tetap menjamin jalur termurah, tapi mengecek kotak jauh lebih sedikit.
 pub fn astar(g: Grid, start: Pos, goal: Pos) -> SearchResult {
     weighted_search(g, start, goal, true)
+}
+
+/// Greedy Best-First Search: memakai Min-Heap yang HANYA menilai heuristik jarak ke Goal (mengabaikan jarak tempuh & bobot).
+/// Sangat agresif menuju Goal, tetapi TIDAK menjamin jalur terpendek atau termurah.
+pub fn greedy(g: Grid, start: Pos, goal: Pos) -> SearchResult {
+    let total = g.len()
+    if total == 0 || !g.in_bounds(start.row, start.col) || !g.in_bounds(goal.row, goal.col) {
+        return SearchResult.not_found([])
+    }
+
+    let start_idx = g.index(start.row, start.col)
+    let goal_idx = g.index(goal.row, goal.col)
+
+    if !g.is_walkable(start_idx) || !g.is_walkable(goal_idx) {
+        return SearchResult.not_found([])
+    }
+
+    let inf = std.u64.MAX
+    let seen: Vec<bool> = Vec.filled(total, false)
+    let parent: Vec<u64> = Vec.filled(total, inf)
+    let visited: Vec<u64> = Vec.with_capacity(total)
+    let open = MinHeap.with_capacity(total)
+
+    seen[start_idx] = true
+    open.push(HeapNode { priority: manhattan(start, goal), idx: start_idx })
+
+    while !open.is_empty() {
+        let .Some(node) = open.pop() else { break }
+        let cur = node.idx
+        visited.push(cur)
+
+        if cur == goal_idx {
+            let path = reconstruct_path(parent, start_idx, goal_idx)
+            return SearchResult {
+                found: true
+                visited
+                path
+            }
+        }
+
+        let nbs = g.neighbors(cur)
+        for nxt in nbs {
+            if !seen[nxt] {
+                seen[nxt] = true
+                parent[nxt] = cur
+                open.push(HeapNode { priority: manhattan(g.pos_of(nxt), goal), idx: nxt })
+            }
+        }
+    }
+
+    SearchResult.not_found(move visited)
+}
+
+/// Helper untuk menggabungkan jalur maju [start..meet_f] dengan jalur mundur [meet_b..goal].
+priv fn stitch_bidirectional_path(
+    parent_f: Vec<u64>
+    parent_b: Vec<u64>
+    start_idx: u64
+    goal_idx: u64
+    meet_f: u64
+    meet_b: u64
+) -> Vec<u64> {
+    let path = reconstruct_path(parent_f, start_idx, meet_f)
+    let inf = std.u64.MAX
+    let cur = meet_b
+    while cur != inf {
+        path.push(cur)
+        if cur == goal_idx {
+            break
+        }
+        cur = parent_b[cur]
+    }
+    path
+}
+
+/// Bidirectional BFS: menjelajah lapis demi lapis dari Start DAN Goal secara bersamaan.
+/// Menjamin jumlah langkah terpendek (tanpa bobot) sambil mengecek jauh lebih sedikit sel dibanding BFS biasa.
+pub fn bidirectional_bfs(g: Grid, start: Pos, goal: Pos) -> SearchResult {
+    let total = g.len()
+    if total == 0 || !g.in_bounds(start.row, start.col) || !g.in_bounds(goal.row, goal.col) {
+        return SearchResult.not_found([])
+    }
+
+    let start_idx = g.index(start.row, start.col)
+    let goal_idx = g.index(goal.row, goal.col)
+
+    if !g.is_walkable(start_idx) || !g.is_walkable(goal_idx) {
+        return SearchResult.not_found([])
+    }
+
+    if start_idx == goal_idx {
+        return SearchResult {
+            found: true
+            visited: [start_idx]
+            path: [start_idx]
+        }
+    }
+
+    let inf = std.u64.MAX
+    let seen_f: Vec<bool> = Vec.filled(total, false)
+    let seen_b: Vec<bool> = Vec.filled(total, false)
+    let parent_f: Vec<u64> = Vec.filled(total, inf)
+    let parent_b: Vec<u64> = Vec.filled(total, inf)
+
+    let q_f: Vec<u64> = Vec.with_capacity(total)
+    let q_b: Vec<u64> = Vec.with_capacity(total)
+    let visited: Vec<u64> = Vec.with_capacity(total)
+
+    seen_f[start_idx] = true
+    seen_b[goal_idx] = true
+    q_f.push(start_idx)
+    q_b.push(goal_idx)
+
+    let head_f: u64 = 0
+    let head_b: u64 = 0
+
+    while head_f < q_f.len() && head_b < q_b.len() {
+        let rem_f = q_f.len() - head_f
+        let rem_b = q_b.len() - head_b
+
+        if rem_f <= rem_b {
+            // Ekspansi 1 lapis penuh dari sisi Start
+            let level_end = q_f.len()
+            while head_f < level_end {
+                let cur = q_f[head_f]
+                head_f += 1
+                visited.push(cur)
+
+                let nbs = g.neighbors(cur)
+                for nxt in nbs {
+                    if seen_b[nxt] {
+                        visited.push(nxt)
+                        let path = stitch_bidirectional_path(parent_f, parent_b, start_idx, goal_idx, cur, nxt)
+                        return SearchResult {
+                            found: true
+                            visited
+                            path
+                        }
+                    }
+                    if !seen_f[nxt] {
+                        seen_f[nxt] = true
+                        parent_f[nxt] = cur
+                        q_f.push(nxt)
+                    }
+                }
+            }
+        } else {
+            // Ekspansi 1 lapis penuh dari sisi Goal
+            let level_end = q_b.len()
+            while head_b < level_end {
+                let cur = q_b[head_b]
+                head_b += 1
+                visited.push(cur)
+
+                let nbs = g.neighbors(cur)
+                for nxt in nbs {
+                    if seen_f[nxt] {
+                        visited.push(nxt)
+                        let path = stitch_bidirectional_path(parent_f, parent_b, start_idx, goal_idx, nxt, cur)
+                        return SearchResult {
+                            found: true
+                            visited
+                            path
+                        }
+                    }
+                    if !seen_b[nxt] {
+                        seen_b[nxt] = true
+                        parent_b[nxt] = cur
+                        q_b.push(nxt)
+                    }
+                }
+            }
+        }
+    }
+
+    SearchResult.not_found(move visited)
 }

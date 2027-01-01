@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>pathfinder — blood wasm 3d</title>
-  <meta name="description" content="3D interactive pathfinding and maze visualizer powered by Blood compiled to WebAssembly." />
+  <meta name="description" content="3D interactive pathfinding visualizer, benchmark suite, and A* Chase mini-game powered by Blood WebAssembly." />
   <meta name="theme-color" content="#1B1A18" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -17,9 +17,9 @@
   <!-- Full-bleed 3D WebGL architectural stage -->
   <canvas id="gl" aria-label="Interactive 3D pathfinding grid. Drag to draw walls or mud, drag empty space to orbit."></canvas>
 
-  <!-- Subtle editorial hero stamp (non-blocking) -->
+  <!-- Quiet editorial hero stamp -->
   <section class="hud-stamp" aria-hidden="true">
-    <h1 class="display-title">pathfinder</h1>
+    <h1 id="heroTitle" class="display-title">pathfinder</h1>
     <p id="algoCaption" class="stamp-caption">01 / MIN-HEAP + MANHATTAN HEURISTIC — OPTIMAL WEIGHTED PATH</p>
   </section>
 
@@ -31,25 +31,73 @@
       <span id="wasmBadge" class="muted">LOADING BLOOD WASM...</span>
     </div>
 
-    <nav class="algo-nav" aria-label="Algorithms">
+    <nav id="algoNav" class="algo-nav" aria-label="Algorithms">
       <button type="button" class="algo-tab is-active" data-algo="3"><b>01</b> A*</button>
       <button type="button" class="algo-tab" data-algo="2"><b>02</b> DIJKSTRA</button>
-      <button type="button" class="algo-tab" data-algo="0"><b>03</b> BFS</button>
-      <button type="button" class="algo-tab" data-algo="1"><b>04</b> DFS</button>
+      <button type="button" class="algo-tab" data-algo="5"><b>03</b> BI-BFS</button>
+      <button type="button" class="algo-tab" data-algo="0"><b>04</b> BFS</button>
+      <button type="button" class="algo-tab" data-algo="4"><b>05</b> GREEDY</button>
+      <button type="button" class="algo-tab" data-algo="1"><b>06</b> DFS</button>
     </nav>
 
     <div class="top-actions">
+      <button id="compareBtn" type="button" class="hud-link" disabled title="Benchmark all 6 Blood algorithms (B)">COMPARE</button>
+      <button id="chaseBtn" type="button" class="hud-link" disabled title="Play 3D A* Chase Mode (G)">PLAY</button>
       <button id="viewBtn" type="button" class="hud-link" title="Switch 3D/2D camera (V)">ISO 3D</button>
-      <button id="mazeBtn" type="button" class="hud-link" disabled title="Generate Blood Maze (M)">MAZE</button>
       <button id="runBtn" type="button" class="hud-cta" disabled title="Run algorithm (Space)">RUN A*</button>
     </div>
   </header>
 
-  <!-- Minimal Floating Tool Strip (bottom-left above footer) -->
-  <aside class="tool-dock" aria-label="Drawing tools">
+  <!-- Benchmark Compare Overlay Panel -->
+  <section id="comparePanel" class="compare-panel" hidden aria-label="Algorithm benchmark comparison">
+    <div class="panel-head">
+      <span>BENCHMARK · 6 BLOOD WASM ALGORITHMS</span>
+      <button id="compareCloseBtn" type="button" class="panel-close">CLOSE [ESC]</button>
+    </div>
+    <table class="bench-table">
+      <thead>
+        <tr>
+          <th>ALGO</th>
+          <th>VISITED</th>
+          <th>STEPS</th>
+          <th>COST</th>
+          <th>WASM</th>
+        </tr>
+      </thead>
+      <tbody id="compareBody"></tbody>
+    </table>
+    <p class="panel-foot">CLICK ANY ROW TO VISUALIZE ON THE 3D BOARD · AMBER = OPTIMAL COST</p>
+  </section>
+
+  <!-- Chase Mode Caught / Game Over Overlay -->
+  <section id="chaseOverlay" class="chase-overlay" hidden role="dialog" aria-label="Chase game over">
+    <p class="overlay-kicker">BLOOD A* HUNTER INTERCEPTED</p>
+    <h2 class="overlay-title">caught.</h2>
+    <div class="overlay-stats">
+      <span>SCORE <strong id="finalScore">00</strong></span>
+      <span class="dot">·</span>
+      <span>BEST <strong id="finalBest" class="amber">00</strong></span>
+    </div>
+    <div class="overlay-actions">
+      <button id="chaseRestartBtn" type="button" class="hud-cta">PLAY AGAIN [R]</button>
+      <button id="chaseExitBtn" type="button" class="hud-link">EXIT [ESC]</button>
+    </div>
+  </section>
+
+  <!-- Minimal Floating Bottom-Left Tool Dock (Visualizer Mode) -->
+  <aside id="toolDock" class="tool-dock" aria-label="Drawing and map tools">
     <div class="dock-group" role="group" aria-label="Terrain brush">
       <button id="brushWallBtn" type="button" class="dock-btn is-active">WALL</button>
       <button id="brushMudBtn" type="button" class="dock-btn">MUD 5X</button>
+    </div>
+
+    <span class="dock-sep" aria-hidden="true"></span>
+
+    <div class="dock-group" role="group" aria-label="Map presets">
+      <button type="button" class="dock-btn preset-btn" data-preset="0" title="Weighted Swamp preset">SWAMP</button>
+      <button type="button" class="dock-btn preset-btn" data-preset="1" title="Spiral Corridor preset">SPIRAL</button>
+      <button type="button" class="dock-btn preset-btn" data-preset="2" title="Chokepoint Rooms preset">ROOMS</button>
+      <button id="mazeBtn" type="button" class="dock-btn dock-accent" disabled title="Generate Blood Maze (M)">MAZE</button>
     </div>
 
     <span class="dock-sep" aria-hidden="true"></span>
@@ -61,8 +109,21 @@
 
     <span class="dock-sep" aria-hidden="true"></span>
 
-    <button id="clearPathBtn" type="button" class="dock-btn" title="Clear search overlay (C)">CLEAR</button>
+    <button id="clearPathBtn" type="button" class="dock-btn" title="Clear overlay (C)">CLEAR</button>
     <button id="resetBtn" type="button" class="dock-btn" title="Reset grid">RESET</button>
+  </aside>
+
+  <!-- Chase Mode Bottom-Left HUD Bar (shown only while playing Chase Mode) -->
+  <aside id="chaseDock" class="tool-dock chase-dock" hidden aria-label="Chase mode controls">
+    <span class="chase-live"><i class="dot-live"></i>CHASE MODE</span>
+    <span class="dock-sep" aria-hidden="true"></span>
+    <span>SCORE <strong id="chaseScore" class="amber">00</strong></span>
+    <span class="dot">·</span>
+    <span>BEST <strong id="chaseBest">00</strong></span>
+    <span class="dock-sep" aria-hidden="true"></span>
+    <span class="muted">WASD / ARROWS MOVE · COLLECT AMBER · AVOID RED HUNTER</span>
+    <span class="dock-sep" aria-hidden="true"></span>
+    <button id="chaseStopBtn" type="button" class="dock-btn">EXIT [ESC]</button>
   </aside>
 
   <!-- Subtle Hovered Cell Coordinate Readout (bottom-right above footer) -->
@@ -73,7 +134,7 @@
   <!-- Fixed Editorial Bottom Status Bar -->
   <footer class="hud-bar hud-bottom">
     <div class="telemetry">
-      <span class="index-tag">(01)</span>
+      <span class="index-tag">(02)</span>
       <span>VISITED <strong id="statVisited">000</strong></span>
       <span class="dot">·</span>
       <span>STEPS <strong id="statPath">000</strong></span>

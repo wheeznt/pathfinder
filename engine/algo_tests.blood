@@ -73,9 +73,6 @@ test "dfs finds a valid path around obstacles" {
 }
 
 test "dijkstra and astar avoid heavy mud when detour is cheaper" {
-    // Grid 7x3:
-    // Baris 1 (tengah): jalan lurus dari (1,0) ke (1,6) penuh Lumpur (5 kotak x cost 5 = 25 + 1 = 26)
-    // Baris 0 (atas): jalan memutar biasa (naik 1, kanan 6, turun 1 = 8 langkah x cost 1 = 8)
     let g = Grid.new(7, 3)
     for c in 1..6 {
         g.set_cell(1, c, .Mud)
@@ -95,9 +92,7 @@ test "dijkstra and astar avoid heavy mud when detour is cheaper" {
     check_path_valid(g, res_dij.path, start, goal)
     check_path_valid(g, res_astar.path, start, goal)
 
-    // BFS cuek menerobos lumpur (cost tinggi = 26)
     assert path_cost(g, res_bfs.path) == 26
-    // Dijkstra & A* memutar lewat sel biasa (cost optimal = 8)
     assert path_cost(g, res_dij.path) == 8
     assert path_cost(g, res_astar.path) == 8
 }
@@ -113,8 +108,38 @@ test "astar visits fewer nodes than dijkstra on open grid" {
     assert res_dij.found
     assert res_astar.found
     assert path_cost(g, res_dij.path) == path_cost(g, res_astar.path)
-    // Heuristik Manhattan membuat A* langsung menuju Goal tanpa menyebar ke belakang
     assert res_astar.visited.len() < res_dij.visited.len()
+}
+
+test "greedy best-first finds a valid path around wall" {
+    let g = Grid.new(9, 7)
+    for r in 1..6 {
+        g.set_cell(r, 4, .Wall)
+    }
+    let start = Pos { row: 3, col: 1 }
+    let goal = Pos { row: 3, col: 7 }
+
+    let res = greedy(g, start, goal)
+    assert res.found
+    check_path_valid(g, res.path, start, goal)
+}
+
+test "bidirectional bfs matches bfs shortest length and visits fewer cells" {
+    let g = Grid.new(17, 11)
+    for r in 2..9 {
+        g.set_cell(r, 8, .Wall)
+    }
+    let start = Pos { row: 5, col: 1 }
+    let goal = Pos { row: 5, col: 15 }
+
+    let res_bfs = bfs(g, start, goal)
+    let res_bi = bidirectional_bfs(g, start, goal)
+
+    assert res_bfs.found
+    assert res_bi.found
+    check_path_valid(g, res_bi.path, start, goal)
+    assert res_bi.path.len() == res_bfs.path.len()
+    assert res_bi.visited.len() < res_bfs.visited.len()
 }
 
 test "generated maze is always solvable between corners" {
@@ -125,4 +150,24 @@ test "generated maze is always solvable between corners" {
     let res = astar(g, start, goal)
     assert res.found
     check_path_valid(g, res.path, start, goal)
+}
+
+test "all three presets are solvable" {
+    let start = Pos { row: 9, col: 1 }
+    let goal = Pos { row: 9, col: 33 }
+
+    let swamp = generate_preset(0, 35, 19)
+    let res_s = astar(swamp, start, goal)
+    assert res_s.found
+    check_path_valid(swamp, res_s.path, start, goal)
+
+    let spiral = generate_preset(1, 35, 19)
+    let res_sp = bidirectional_bfs(spiral, start, Pos { row: 9, col: 17 })
+    assert res_sp.found
+    check_path_valid(spiral, res_sp.path, start, Pos { row: 9, col: 17 })
+
+    let rooms = generate_preset(2, 35, 19)
+    let res_r = astar(rooms, Pos { row: 2, col: 2 }, Pos { row: 16, col: 32 })
+    assert res_r.found
+    check_path_valid(rooms, res_r.path, Pos { row: 2, col: 2 }, Pos { row: 16, col: 32 })
 }

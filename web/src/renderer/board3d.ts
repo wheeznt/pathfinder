@@ -17,13 +17,15 @@ const COL_VISITED = new THREE.Color(0x3a5260)
 const COL_VISITED_MUD = new THREE.Color(0x5a4c3b)
 const COL_FRONTIER = new THREE.Color(0xedece7)
 const COL_PATH = new THREE.Color(0xffba19)
+const COL_HUNTER_PATH = new THREE.Color(0x7a2b29)
 const COL_START = new THREE.Color(0x34d399)
 const COL_GOAL = new THREE.Color(0xf0544f)
+const COL_TARGET = new THREE.Color(0xffba19)
 
 /**
  * Renderer 3D Three.js bergaya maket arsitektur editorial (terinspirasi estetika skarvo).
- * Menggunakan InstancedMesh (1 draw call untuk 665 sel) + animasi spring 60 FPS,
- * raycasting presisi untuk menggambar tembok/lumpur, dan kamera orbit halus (ISO 3D / TOP 2D).
+ * Mendukung mode Visualizer (6 algoritma + preset + maze) dan mode Chase Mini-Game 3D
+ * dengan gerak beacon halus, target emas yang bisa dikumpulkan, dan jalur AI A* real-time.
  */
 export class Board3D {
   public readonly cols: number
@@ -33,6 +35,7 @@ export class Board3D {
   public goal: Pos
   public brush: CellType = CellType.Wall
   public cameraMode: CameraMode = 'iso'
+  public editingLocked = false
 
   private readonly canvas: HTMLCanvasElement
   private readonly callbacks: Board3DCallbacks
@@ -48,9 +51,14 @@ export class Board3D {
 
   private readonly startBeacon: THREE.Group
   private readonly goalBeacon: THREE.Group
+  private readonly targetBeacon: THREE.Group
+  private targetPos: Pos | null = null
+
   private readonly hoverRing: THREE.LineSegments
   private pathBeam: THREE.Mesh | null = null
-  private readonly pathBeamMat: THREE.MeshStandardMaterial
+  private readonly pathBeamAmberMat: THREE.MeshStandardMaterial
+  private readonly pathBeamHunterMat: THREE.MeshStandardMaterial
+  private hunterBeamActive = false
 
   private readonly visitedSet = new Set<number>()
   private readonly pathSet = new Set<number>()
@@ -76,7 +84,7 @@ export class Board3D {
   private lastPointerY = 0
   private hoverPos: Pos | null = null
 
-  // Reusable scratch objects (zero GC churn per frame)
+  // Reusable scratch objects
   private readonly dummy = new THREE.Object3D()
   private readonly tmpColor = new THREE.Color()
   private readonly clock = new THREE.Clock()
@@ -98,7 +106,6 @@ export class Board3D {
     this.start = { row: Math.floor(rows / 2), col: 3 }
     this.goal = { row: Math.floor(rows / 2), col: cols - 4 }
 
-    // WebGL Renderer
     this.renderer = new THREE.WebGLRenderer({
       canvas,
       antialias: true,
@@ -111,12 +118,10 @@ export class Board3D {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping
     this.renderer.toneMappingExposure = 1.08
 
-    // Scene & Editorial Charcoal Stage Atmosphere
     this.scene = new THREE.Scene()
     this.scene.background = new THREE.Color(STAGE_HEX)
     this.scene.fog = new THREE.FogExp2(STAGE_HEX, 0.011)
 
-    // Camera
     this.camera = new THREE.PerspectiveCamera(
       36,
       window.innerWidth / Math.max(1, window.innerHeight),
@@ -125,7 +130,6 @@ export class Board3D {
     )
     this.fitDefaultRadius()
 
-    // Architectural Studio Lighting
     const hemi = new THREE.HemisphereLight(0xf6f4ee, 0x262420, 0.95)
     this.scene.add(hemi)
 
@@ -146,10 +150,8 @@ export class Board3D {
     rimLight.position.set(-20, 14, -18)
     this.scene.add(rimLight)
 
-    // Architectural Monolith Plinth underneath the grid
     this.buildArchitecturalPlinth()
 
-    // Instanced 3D Tiles (origin at base y=0 so scaling Y extrudes cleanly upward)
     const tileGeo = new THREE.BoxGeometry(0.91, 1, 0.91)
     tileGeo.translate(0, 0.5, 0)
     const tileMat = new THREE.MeshStandardMaterial({
@@ -163,26 +165,33 @@ export class Board3D {
     this.tileMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
     this.scene.add(this.tileMesh)
 
-    // Per-cell animation buffers
     this.curHeights = new Float32Array(this.total).fill(0.08)
     this.pulseBoost = new Float32Array(this.total)
     this.curColors = Array.from({ length: this.total }, () => COL_EMPTY.clone())
 
-    // Path glowing beam material
-    this.pathBeamMat = new THREE.MeshStandardMaterial({
+    this.pathBeamAmberMat = new THREE.MeshStandardMaterial({
       color: 0xffba19,
       emissive: 0xffba19,
       emissiveIntensity: 0.55,
       roughness: 0.3,
       metalness: 0.1,
     })
+    this.pathBeamHunterMat = new THREE.MeshStandardMaterial({
+      color: 0xf0544f,
+      emissive: 0xf0544f,
+      emissiveIntensity: 0.5,
+      roughness: 0.35,
+      metalness: 0.1,
+      transparent: true,
+      opacity: 0.72,
+    })
 
-    // Start & Goal floating architectural beacons
-    this.startBeacon = this.createBeacon(COL_START)
-    this.goalBeacon = this.createBeacon(COL_GOAL)
-    this.scene.add(this.startBeacon, this.goalBeacon)
+    this.startBeacon = this.createBeacon(COL_START, 0.36)
+    this.goalBeacon = this.createBeacon(COL_GOAL, 0.36)
+    this.targetBeacon = this.createBeacon(COL_TARGET, 0.3)
+    this.targetBeacon.visible = false
+    this.scene.add(this.startBeacon, this.goalBeacon, this.targetBeacon)
 
-    // Crisp hairline hover selector ring
     const hoverBox = new THREE.BoxGeometry(0.98, 0.06, 0.98)
     const hoverEdges = new THREE.EdgesGeometry(hoverBox)
     this.hoverRing = new THREE.LineSegments(
@@ -193,6 +202,7 @@ export class Board3D {
     this.scene.add(this.hoverRing)
 
     this.seedDemoObstacle()
+    this.snapBeacons()
     this.syncInitialInstances()
     this.bindEvents()
     this.startLoop()
@@ -212,7 +222,6 @@ export class Board3D {
     plinth.receiveShadow = true
     this.scene.add(plinth)
 
-    // Razor-thin editorial hairline border around the plinth
     const frameGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(plinthW + 0.02, 0.71, plinthD + 0.02))
     const frameMat = new THREE.LineBasicMaterial({
       color: 0xedece7,
@@ -223,7 +232,6 @@ export class Board3D {
     frame.position.copy(plinth.position)
     this.scene.add(frame)
 
-    // Subtle matte studio shadow catcher floor
     const floorGeo = new THREE.PlaneGeometry(180, 180)
     floorGeo.rotateX(-Math.PI / 2)
     const floorMat = new THREE.MeshStandardMaterial({
@@ -237,10 +245,10 @@ export class Board3D {
     this.scene.add(floor)
   }
 
-  private createBeacon(color: THREE.Color): THREE.Group {
+  private createBeacon(color: THREE.Color, radius: number): THREE.Group {
     const group = new THREE.Group()
 
-    const crystalGeo = new THREE.OctahedronGeometry(0.36, 0)
+    const crystalGeo = new THREE.OctahedronGeometry(radius, 0)
     const crystalMat = new THREE.MeshStandardMaterial({
       color,
       emissive: color,
@@ -293,11 +301,23 @@ export class Board3D {
     return row * this.cols + col
   }
 
+  public isWalkable(row: number, col: number): boolean {
+    if (row < 0 || row >= this.rows || col < 0 || col >= this.cols) return false
+    return this.cells[this.indexOf(row, col)] !== CellType.Wall
+  }
+
   private cellToWorld(row: number, col: number): { x: number; z: number } {
     return {
       x: col - (this.cols - 1) / 2,
       z: row - (this.rows - 1) / 2,
     }
+  }
+
+  private snapBeacons(): void {
+    const s = this.cellToWorld(this.start.row, this.start.col)
+    this.startBeacon.position.set(s.x, 0, s.z)
+    const g = this.cellToWorld(this.goal.row, this.goal.col)
+    this.goalBeacon.position.set(g.x, 0, g.z)
   }
 
   public seedDemoObstacle(): void {
@@ -328,14 +348,13 @@ export class Board3D {
     this.cells[this.indexOf(this.goal.row, this.goal.col)] = CellType.Empty
   }
 
-  public applyGeneratedMaze(mazeCells: Uint8Array): void {
-    this.cells.set(mazeCells.subarray(0, this.total))
-    this.start = { row: 1, col: 1 }
-    this.goal = { row: this.rows - 2, col: this.cols - 2 }
+  public applyMapCells(newCells: Uint8Array, start: Pos, goal: Pos): void {
+    this.cells.set(newCells.subarray(0, this.total))
+    this.start = { ...start }
+    this.goal = { ...goal }
     this.cells[this.indexOf(this.start.row, this.start.col)] = CellType.Empty
     this.cells[this.indexOf(this.goal.row, this.goal.col)] = CellType.Empty
     this.clearOverlay()
-    // Reset heights slightly so the new 3D maze rises dynamically out of the stage
     for (let i = 0; i < this.total; i++) {
       if (this.cells[i] === CellType.Wall) {
         this.curHeights[i] = 0.08
@@ -355,7 +374,46 @@ export class Board3D {
     this.pathSet.clear()
     this.pathSequence = []
     this.frontierIdx = -1
+    this.hunterBeamActive = false
     this.pulseBoost.fill(0)
+    this.rebuildPathBeam()
+  }
+
+  public setTarget(pos: Pos | null): void {
+    this.targetPos = pos ? { ...pos } : null
+    if (pos) {
+      const { x, z } = this.cellToWorld(pos.row, pos.col)
+      this.targetBeacon.position.set(x, 0, z)
+      this.targetBeacon.visible = true
+      this.pulseBoost[this.indexOf(pos.row, pos.col)] = 0.45
+    } else {
+      this.targetBeacon.visible = false
+    }
+  }
+
+  public pulseCell(pos: Pos, strength = 0.45): void {
+    const i = this.indexOf(pos.row, pos.col)
+    if (i >= 0 && i < this.total) {
+      this.pulseBoost[i] = strength
+    }
+  }
+
+  /**
+   * Menampilkan jalur instan (dipakai di Chase Mode agar jalur kejaran AI Blood A*
+   * langsung terlihat berubah secara real-time di papan 3D).
+   */
+  public setInstantPath(path: Uint32Array, hunterStyle = false): void {
+    this.visitedSet.clear()
+    this.pathSet.clear()
+    this.pathSequence = []
+    this.frontierIdx = -1
+    this.hunterBeamActive = hunterStyle
+
+    for (let k = 0; k < path.length; k++) {
+      const idx = path[k]
+      this.pathSet.add(idx)
+      this.pathSequence.push(idx)
+    }
     this.rebuildPathBeam()
   }
 
@@ -370,6 +428,7 @@ export class Board3D {
   }
 
   public markPathStep(cellIdx: number): void {
+    this.hunterBeamActive = false
     this.pathSet.add(cellIdx)
     this.pathSequence.push(cellIdx)
     this.pulseBoost[cellIdx] = 0.35
@@ -384,25 +443,30 @@ export class Board3D {
     }
     if (this.pathSequence.length < 2) return
 
+    const beamY = this.hunterBeamActive ? 0.48 : 0.72
+    const beamRadius = this.hunterBeamActive ? 0.075 : 0.11
     const points = this.pathSequence.map((idx) => {
       const r = Math.floor(idx / this.cols)
       const c = idx % this.cols
       const { x, z } = this.cellToWorld(r, c)
-      return new THREE.Vector3(x, 0.72, z)
+      return new THREE.Vector3(x, beamY, z)
     })
 
     const curve = new THREE.CatmullRomCurve3(points, false, 'catmullrom', 0.15)
     const tubularSegments = Math.min(240, points.length * 4)
-    const geo = new THREE.TubeGeometry(curve, tubularSegments, 0.11, 8, false)
-    this.pathBeam = new THREE.Mesh(geo, this.pathBeamMat)
-    this.pathBeam.castShadow = true
+    const geo = new THREE.TubeGeometry(curve, tubularSegments, beamRadius, 8, false)
+    this.pathBeam = new THREE.Mesh(
+      geo,
+      this.hunterBeamActive ? this.pathBeamHunterMat : this.pathBeamAmberMat,
+    )
+    this.pathBeam.castShadow = !this.hunterBeamActive
     this.scene.add(this.pathBeam)
   }
 
   private targetHeightFor(i: number): number {
     const cell = this.cells[i]
     if (cell === CellType.Wall) return 1.25
-    if (this.pathSet.has(i)) return 0.44
+    if (this.pathSet.has(i)) return this.hunterBeamActive ? 0.16 : 0.44
     if (this.visitedSet.has(i)) return cell === CellType.Mud ? 0.12 : 0.21
     if (cell === CellType.Mud) return 0.04
     return 0.08
@@ -411,7 +475,7 @@ export class Board3D {
   private targetColorFor(i: number): THREE.Color {
     const cell = this.cells[i]
     if (cell === CellType.Wall) return COL_WALL
-    if (this.pathSet.has(i)) return COL_PATH
+    if (this.pathSet.has(i)) return this.hunterBeamActive ? COL_HUNTER_PATH : COL_PATH
     if (this.visitedSet.has(i)) {
       if (i === this.frontierIdx) return COL_FRONTIER
       return cell === CellType.Mud ? COL_VISITED_MUD : COL_VISITED
@@ -445,7 +509,6 @@ export class Board3D {
       const dt = Math.min(this.clock.getDelta(), 0.05)
       const elapsed = this.clock.elapsedTime
 
-      // Smooth damped camera orbit & zoom
       const camEase = 1 - Math.exp(-8 * dt)
       this.theta += (this.targetTheta - this.theta) * camEase
       this.phi += (this.targetPhi - this.phi) * camEase
@@ -459,7 +522,6 @@ export class Board3D {
       )
       this.camera.lookAt(this.targetLook)
 
-      // Animate all 3D tile extrusions, ripples, and color transitions
       const spring = 1 - Math.exp(-13 * dt)
       const decay = Math.exp(-9 * dt)
       let matrixDirty = false
@@ -512,12 +574,15 @@ export class Board3D {
       if (matrixDirty) this.tileMesh.instanceMatrix.needsUpdate = true
       if (colorDirty && this.tileMesh.instanceColor) this.tileMesh.instanceColor.needsUpdate = true
 
-      // Animate Start & Goal floating crystals
-      this.updateBeacon(this.startBeacon, this.start, elapsed, 0)
-      this.updateBeacon(this.goalBeacon, this.goal, elapsed, Math.PI)
+      // Smooth gliding beacons (makes Chase Mode movement feel tactile & alive)
+      const beaconEase = 1 - Math.exp(-18 * dt)
+      this.updateBeacon(this.startBeacon, this.start, elapsed, 0, beaconEase)
+      this.updateBeacon(this.goalBeacon, this.goal, elapsed, Math.PI, beaconEase)
+      if (this.targetPos && this.targetBeacon.visible) {
+        this.updateBeacon(this.targetBeacon, this.targetPos, elapsed * 1.4, 1.5, beaconEase)
+      }
 
-      // Update hover selector ring
-      if (this.hoverPos) {
+      if (this.hoverPos && !this.editingLocked) {
         const { x, z } = this.cellToWorld(this.hoverPos.row, this.hoverPos.col)
         const h = this.curHeights[this.indexOf(this.hoverPos.row, this.hoverPos.col)]
         this.hoverRing.position.set(x, h + 0.04, z)
@@ -532,9 +597,16 @@ export class Board3D {
     this.loopId = requestAnimationFrame(frame)
   }
 
-  private updateBeacon(group: THREE.Group, pos: Pos, elapsed: number, phase: number): void {
+  private updateBeacon(
+    group: THREE.Group,
+    pos: Pos,
+    elapsed: number,
+    phase: number,
+    ease: number,
+  ): void {
     const { x, z } = this.cellToWorld(pos.row, pos.col)
-    group.position.set(x, 0, z)
+    group.position.x += (x - group.position.x) * ease
+    group.position.z += (z - group.position.z) * ease
     const crystal = group.getObjectByName('crystal')
     if (crystal) {
       crystal.position.y = 0.95 + Math.sin(elapsed * 2.4 + phase) * 0.12
@@ -602,8 +674,8 @@ export class Board3D {
       this.lastPointerX = e.clientX
       this.lastPointerY = e.clientY
 
-      // Right-click, middle-click, or Shift+Left-click orbits the 3D camera
-      if (e.button === 2 || e.button === 1 || e.shiftKey) {
+      // In Chase Mode or right-click/Shift-click, dragging orbits the 3D camera
+      if (this.editingLocked || e.button === 2 || e.button === 1 || e.shiftKey) {
         this.dragMode = 'orbit'
         this.canvas.style.cursor = 'grabbing'
         return
@@ -611,7 +683,6 @@ export class Board3D {
 
       const cell = this.pickCell(e)
       if (!cell) {
-        // Clicking empty studio background also orbits smoothly!
         this.dragMode = 'orbit'
         this.canvas.style.cursor = 'grabbing'
         return
@@ -641,6 +712,8 @@ export class Board3D {
         return
       }
 
+      if (this.editingLocked) return
+
       const cell = this.pickCell(e)
       this.hoverPos = cell
       this.callbacks.onHoverCell?.(cell)
@@ -652,7 +725,7 @@ export class Board3D {
 
     const endDrag = () => {
       this.dragMode = null
-      this.canvas.style.cursor = 'crosshair'
+      this.canvas.style.cursor = this.editingLocked ? 'grab' : 'crosshair'
     }
     this.canvas.addEventListener('pointerup', endDrag)
     this.canvas.addEventListener('pointercancel', endDrag)

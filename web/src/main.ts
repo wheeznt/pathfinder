@@ -1,5 +1,5 @@
 import './style.css'
-import { AlgoId, CellType, PathfinderEngine } from './wasm/bridge'
+import { AlgoId, CellType, PathfinderEngine, PresetId, type Pos } from './wasm/bridge'
 import { Board3D } from './renderer/board3d'
 
 // Odd dimensions (35 x 19) ensure crisp symmetric walls for Recursive Backtracker mazes
@@ -23,15 +23,43 @@ const ALGO_SPECS: Record<AlgoId, AlgoSpec> = {
     shortName: 'DIJKSTRA',
     caption: '02 / BINARY MIN-HEAP — UNIFORM WEIGHTED FRONTIER (AVOIDS MUD 5X)',
   },
-  [AlgoId.BFS]: {
+  [AlgoId.BiBFS]: {
     code: '03',
+    shortName: 'BI-BFS',
+    caption: '03 / DUAL-FRONTIER QUEUES — SHORTEST UNWEIGHTED HOPS, HALF THE SCAN',
+  },
+  [AlgoId.BFS]: {
+    code: '04',
     shortName: 'BFS',
-    caption: '03 / FIFO QUEUE — SHORTEST UNWEIGHTED HOPS (IGNORES MUD 5X)',
+    caption: '04 / FIFO QUEUE — SHORTEST UNWEIGHTED HOPS (IGNORES MUD 5X)',
+  },
+  [AlgoId.Greedy]: {
+    code: '05',
+    shortName: 'GREEDY',
+    caption: '05 / HEURISTIC-ONLY MIN-HEAP — FAST PROBE, NON-OPTIMAL AROUND WALLS',
   },
   [AlgoId.DFS]: {
-    code: '04',
+    code: '06',
     shortName: 'DFS',
-    caption: '04 / LIFO STACK — DEEP CORRIDOR PROBE (NON-OPTIMAL PATH)',
+    caption: '06 / LIFO STACK — DEEP CORRIDOR EXPLORATION (NON-OPTIMAL PATH)',
+  },
+}
+
+const PRESET_META: Record<PresetId, { label: string; start: Pos; goal: Pos }> = {
+  [PresetId.Swamp]: {
+    label: 'WEIGHTED SWAMP',
+    start: { row: 9, col: 1 },
+    goal: { row: 9, col: GRID_COLS - 2 },
+  },
+  [PresetId.Spiral]: {
+    label: 'ARCHITECTURAL SPIRAL',
+    start: { row: 9, col: 1 },
+    goal: { row: 9, col: Math.floor(GRID_COLS / 2) },
+  },
+  [PresetId.Rooms]: {
+    label: 'CHOKEPOINT ROOMS',
+    start: { row: 2, col: 2 },
+    goal: { row: GRID_ROWS - 3, col: GRID_COLS - 3 },
   },
 }
 
@@ -39,6 +67,10 @@ function mustEl<T extends HTMLElement>(id: string): T {
   const el = document.getElementById(id)
   if (!el) throw new Error(`Element #${id} not found`)
   return el as T
+}
+
+function pad2(n: number): string {
+  return String(n).padStart(2, '0')
 }
 
 function pad3(n: number): string {
@@ -51,13 +83,34 @@ function formatMs(ms: number): string {
 
 async function bootstrap(): Promise<void> {
   const canvasEl = mustEl<HTMLCanvasElement>('gl')
+  const heroTitle = mustEl<HTMLHeadingElement>('heroTitle')
   const wasmBadge = mustEl<HTMLSpanElement>('wasmBadge')
+  const algoNav = mustEl<HTMLElement>('algoNav')
   const algoCaption = mustEl<HTMLParagraphElement>('algoCaption')
+  const compareBtn = mustEl<HTMLButtonElement>('compareBtn')
+  const chaseBtn = mustEl<HTMLButtonElement>('chaseBtn')
   const viewBtn = mustEl<HTMLButtonElement>('viewBtn')
-  const mazeBtn = mustEl<HTMLButtonElement>('mazeBtn')
   const runBtn = mustEl<HTMLButtonElement>('runBtn')
+
+  const comparePanel = mustEl<HTMLElement>('comparePanel')
+  const compareBody = mustEl<HTMLTableSectionElement>('compareBody')
+  const compareCloseBtn = mustEl<HTMLButtonElement>('compareCloseBtn')
+
+  const toolDock = mustEl<HTMLElement>('toolDock')
+  const chaseDock = mustEl<HTMLElement>('chaseDock')
+  const chaseScoreEl = mustEl<HTMLElement>('chaseScore')
+  const chaseBestEl = mustEl<HTMLElement>('chaseBest')
+  const chaseStopBtn = mustEl<HTMLButtonElement>('chaseStopBtn')
+
+  const chaseOverlay = mustEl<HTMLElement>('chaseOverlay')
+  const finalScoreEl = mustEl<HTMLElement>('finalScore')
+  const finalBestEl = mustEl<HTMLElement>('finalBest')
+  const chaseRestartBtn = mustEl<HTMLButtonElement>('chaseRestartBtn')
+  const chaseExitBtn = mustEl<HTMLButtonElement>('chaseExitBtn')
+
   const brushWallBtn = mustEl<HTMLButtonElement>('brushWallBtn')
   const brushMudBtn = mustEl<HTMLButtonElement>('brushMudBtn')
+  const mazeBtn = mustEl<HTMLButtonElement>('mazeBtn')
   const speedRange = mustEl<HTMLInputElement>('speedRange')
   const clearPathBtn = mustEl<HTMLButtonElement>('clearPathBtn')
   const resetBtn = mustEl<HTMLButtonElement>('resetBtn')
@@ -68,16 +121,30 @@ async function bootstrap(): Promise<void> {
   const statCost = mustEl<HTMLElement>('statCost')
   const statTime = mustEl<HTMLElement>('statTime')
   const statStatus = mustEl<HTMLSpanElement>('statStatus')
+
   const algoTabs = Array.from(document.querySelectorAll<HTMLButtonElement>('.algo-tab'))
+  const presetBtns = Array.from(document.querySelectorAll<HTMLButtonElement>('.preset-btn'))
 
   let selectedAlgo: AlgoId = AlgoId.AStar
   let rafId: number | null = null
   let isRunning = false
   let engine: PathfinderEngine | null = null
 
+  // Chase Mode state
+  let chaseActive = false
+  let chaseCaught = false
+  let chaseTimer: number | null = null
+  let chaseScore = 0
+  let chaseBest = Number(localStorage.getItem('pathfinder_chase_best') || '0')
+  let chaseTarget: Pos | null = null
+  let hunterMudDelay = 0
+  let playerMoveCooldownUntil = 0
+
   function syncAlgoUI(): void {
     const spec = ALGO_SPECS[selectedAlgo]
-    algoCaption.textContent = spec.caption
+    if (!chaseActive) {
+      algoCaption.textContent = spec.caption
+    }
     for (const tab of algoTabs) {
       tab.classList.toggle('is-active', Number(tab.dataset.algo) === selectedAlgo)
     }
@@ -110,14 +177,16 @@ async function bootstrap(): Promise<void> {
       if (isRunning) stopAnimation()
       board.clearOverlay()
       resetStats()
+      if (!comparePanel.hidden) refreshCompareTable()
     },
     onHoverCell: (pos) => {
+      if (chaseActive) return
       if (!pos) {
         cellReadout.textContent = 'LEFT-DRAG DRAW · DRAG VOID TO ORBIT · SCROLL ZOOM'
         return
       }
-      const r = String(pos.row).padStart(2, '0')
-      const c = String(pos.col).padStart(2, '0')
+      const r = pad2(pos.row)
+      const c = pad2(pos.col)
       let tag = 'FLOOR'
       if (pos.row === board.start.row && pos.col === board.start.col) {
         tag = 'START NODE'
@@ -139,6 +208,7 @@ async function bootstrap(): Promise<void> {
   }
 
   function selectAlgorithm(algo: AlgoId): void {
+    if (chaseActive) return
     selectedAlgo = algo
     if (isRunning) stopAnimation()
     board.clearOverlay()
@@ -153,6 +223,269 @@ async function bootstrap(): Promise<void> {
     viewBtn.classList.toggle('is-on', next === 'top')
   }
 
+  // ---- Benchmark Compare Overlay ----
+  function closeCompare(): void {
+    comparePanel.hidden = true
+    compareBtn.classList.remove('is-on')
+  }
+
+  function refreshCompareTable(): void {
+    if (!engine) return
+    const rows = engine.benchmarkAll(
+      board.cols,
+      board.rows,
+      board.start,
+      board.goal,
+      board.cells,
+    )
+
+    const maxVisited = Math.max(1, ...rows.map((r) => r.visitedCount))
+    const foundRows = rows.filter((r) => r.found)
+    const minCost = foundRows.length > 0 ? Math.min(...foundRows.map((r) => r.totalCost)) : -1
+    const minVisited = foundRows.length > 0 ? Math.min(...foundRows.map((r) => r.visitedCount)) : -1
+
+    compareBody.innerHTML = ''
+    for (const row of rows) {
+      const spec = ALGO_SPECS[row.algoId]
+      const tr = document.createElement('tr')
+      if (row.algoId === selectedAlgo) tr.classList.add('is-selected')
+
+      const pct = Math.max(4, Math.round((row.visitedCount / maxVisited) * 100))
+      const isBestVisit = row.found && row.visitedCount === minVisited
+      const isBestCost = row.found && row.totalCost === minCost
+
+      tr.innerHTML = `
+        <td><span class="muted">${spec.code}</span> ${spec.shortName}</td>
+        <td>
+          <span class="bench-bar-wrap">
+            <span class="bench-bar"><i class="${isBestVisit ? 'is-best' : ''}" style="width:${pct}%"></i></span>
+            <span>${pad3(row.visitedCount)}</span>
+          </span>
+        </td>
+        <td>${row.found ? pad3(row.steps) : '—'}</td>
+        <td class="${isBestCost ? 'amber' : ''}">${row.found ? pad3(row.totalCost) : 'NO PATH'}</td>
+        <td class="muted">${formatMs(row.computeMs)}</td>
+      `
+      tr.addEventListener('click', () => {
+        selectAlgorithm(row.algoId)
+        closeCompare()
+        runSearch()
+      })
+      compareBody.appendChild(tr)
+    }
+  }
+
+  function toggleCompare(): void {
+    if (!engine || chaseActive) return
+    if (!comparePanel.hidden) {
+      closeCompare()
+      return
+    }
+    refreshCompareTable()
+    comparePanel.hidden = false
+    compareBtn.classList.add('is-on')
+  }
+
+  // ---- Chase Mini-Game Mode (Real-Time Blood A* Hunter) ----
+  function spawnChaseTarget(): void {
+    const candidates: Pos[] = []
+    for (let r = 0; r < board.rows; r++) {
+      for (let c = 0; c < board.cols; c++) {
+        if (!board.isWalkable(r, c)) continue
+        const dPlayer = Math.abs(r - board.start.row) + Math.abs(c - board.start.col)
+        const dHunter = Math.abs(r - board.goal.row) + Math.abs(c - board.goal.col)
+        if (dPlayer >= 6 && dHunter >= 4) {
+          candidates.push({ row: r, col: c })
+        }
+      }
+    }
+    const pool = candidates.length > 0 ? candidates : [{ row: 1, col: 1 }]
+    chaseTarget = pool[Math.floor(Math.random() * pool.length)]
+    board.setTarget(chaseTarget)
+  }
+
+  function updateHunterPathDisplay(): Uint32Array {
+    if (!engine) return new Uint32Array(0)
+    const res = engine.solve(
+      AlgoId.AStar,
+      board.cols,
+      board.rows,
+      board.goal,
+      board.start,
+      board.cells,
+    )
+    statVisited.textContent = pad3(res.visited.length)
+    statPath.textContent = pad3(Math.max(0, res.path.length - 1))
+    statCost.textContent = pad3(res.totalCost)
+    statTime.textContent = formatMs(res.computeMs)
+    if (res.found) {
+      board.setInstantPath(res.path, true)
+    } else {
+      board.clearOverlay()
+    }
+    return res.path
+  }
+
+  function handleCaught(): void {
+    chaseCaught = true
+    if (chaseTimer !== null) {
+      clearInterval(chaseTimer)
+      chaseTimer = null
+    }
+    if (chaseScore > chaseBest) {
+      chaseBest = chaseScore
+      localStorage.setItem('pathfinder_chase_best', String(chaseBest))
+    }
+    chaseBestEl.textContent = pad2(chaseBest)
+    finalScoreEl.textContent = pad2(chaseScore)
+    finalBestEl.textContent = pad2(chaseBest)
+    statStatus.textContent = 'INTERCEPTED'
+    chaseOverlay.hidden = false
+  }
+
+  function stepHunterAI(): void {
+    if (!chaseActive || chaseCaught || !engine) return
+
+    // Mud slows the Hunter down by 1 tick
+    if (hunterMudDelay > 0) {
+      hunterMudDelay -= 1
+      updateHunterPathDisplay()
+      return
+    }
+
+    const path = updateHunterPathDisplay()
+    if (path.length >= 2) {
+      const nextIdx = path[1]
+      const nr = Math.floor(nextIdx / board.cols)
+      const nc = nextIdx % board.cols
+      board.goal = { row: nr, col: nc }
+
+      if (board.cells[nextIdx] === CellType.Mud) {
+        hunterMudDelay = 1
+      }
+
+      if (board.goal.row === board.start.row && board.goal.col === board.start.col) {
+        handleCaught()
+        return
+      }
+      updateHunterPathDisplay()
+    }
+  }
+
+  function startChaseSession(): void {
+    if (!engine) return
+    stopAnimation()
+    closeCompare()
+
+    if (chaseTimer !== null) {
+      clearInterval(chaseTimer)
+      chaseTimer = null
+    }
+
+    chaseActive = true
+    chaseCaught = false
+    chaseScore = 0
+    hunterMudDelay = 0
+    playerMoveCooldownUntil = 0
+
+    // Ensure Player and Hunter start far apart on walkable tiles
+    if (
+      Math.abs(board.start.row - board.goal.row) + Math.abs(board.start.col - board.goal.col) < 8 ||
+      !board.isWalkable(board.start.row, board.start.col) ||
+      !board.isWalkable(board.goal.row, board.goal.col)
+    ) {
+      const { cells } = engine.generatePreset(PresetId.Rooms, board.cols, board.rows)
+      board.applyMapCells(cells, PRESET_META[PresetId.Rooms].start, PRESET_META[PresetId.Rooms].goal)
+    }
+
+    board.editingLocked = true
+    board.clearOverlay()
+    spawnChaseTarget()
+    updateHunterPathDisplay()
+
+    heroTitle.textContent = 'chase'
+    algoCaption.textContent = 'LIVE BLOOD A* PURSUIT — DODGE THE RED HUNTER, COLLECT AMBER NODES'
+    algoNav.hidden = true
+    toolDock.hidden = true
+    chaseDock.hidden = false
+    chaseOverlay.hidden = true
+    runBtn.disabled = true
+    compareBtn.disabled = true
+    chaseBtn.textContent = 'EXIT PLAY'
+    chaseBtn.classList.add('is-chase')
+
+    chaseScoreEl.textContent = pad2(chaseScore)
+    chaseBestEl.textContent = pad2(chaseBest)
+    statStatus.textContent = 'HUNTING'
+    cellReadout.textContent = 'WASD / ARROWS MOVE · DRAG TO ORBIT · MUD SLOWS BOTH SIDES'
+
+    // Dynamic tick speed: gets slightly faster as your score increases!
+    chaseTimer = window.setInterval(stepHunterAI, 430)
+  }
+
+  function exitChaseMode(): void {
+    if (!chaseActive) return
+    if (chaseTimer !== null) {
+      clearInterval(chaseTimer)
+      chaseTimer = null
+    }
+    chaseActive = false
+    chaseCaught = false
+    chaseTarget = null
+
+    board.editingLocked = false
+    board.setTarget(null)
+    board.clearOverlay()
+
+    heroTitle.textContent = 'pathfinder'
+    algoNav.hidden = false
+    toolDock.hidden = false
+    chaseDock.hidden = true
+    chaseOverlay.hidden = true
+    runBtn.disabled = false
+    compareBtn.disabled = false
+    chaseBtn.textContent = 'PLAY'
+    chaseBtn.classList.remove('is-chase')
+
+    resetStats()
+    syncAlgoUI()
+    cellReadout.textContent = 'LEFT-DRAG DRAW · DRAG VOID TO ORBIT · SCROLL ZOOM'
+  }
+
+  function movePlayer(dr: number, dc: number): void {
+    if (!chaseActive || chaseCaught) return
+    const now = performance.now()
+    if (now < playerMoveCooldownUntil) return
+
+    const nr = board.start.row + dr
+    const nc = board.start.col + dc
+    if (!board.isWalkable(nr, nc)) return
+
+    board.start = { row: nr, col: nc }
+    const cellIdx = board.indexOf(nr, nc)
+    // Mud adds brief movement friction for the player too
+    playerMoveCooldownUntil = now + (board.cells[cellIdx] === CellType.Mud ? 260 : 75)
+
+    if (board.start.row === board.goal.row && board.start.col === board.goal.col) {
+      handleCaught()
+      return
+    }
+
+    if (chaseTarget && nr === chaseTarget.row && nc === chaseTarget.col) {
+      chaseScore += 1
+      if (chaseScore > chaseBest) {
+        chaseBest = chaseScore
+        localStorage.setItem('pathfinder_chase_best', String(chaseBest))
+      }
+      chaseScoreEl.textContent = pad2(chaseScore)
+      chaseBestEl.textContent = pad2(chaseBest)
+      board.pulseCell(board.start, 0.65)
+      spawnChaseTarget()
+    }
+
+    updateHunterPathDisplay()
+  }
+
   syncAlgoUI()
 
   // Load Blood WebAssembly engine
@@ -162,6 +495,8 @@ async function bootstrap(): Promise<void> {
     wasmBadge.className = 'ready'
     wasmBadge.innerHTML = `<i class="dot-ok"></i>BLOOD WASM ${kb} KB`
     runBtn.disabled = false
+    compareBtn.disabled = false
+    chaseBtn.disabled = false
     mazeBtn.disabled = false
   } catch (err) {
     wasmBadge.textContent = 'WASM LOAD FAILED'
@@ -170,7 +505,7 @@ async function bootstrap(): Promise<void> {
   }
 
   function runSearch(): void {
-    if (!engine) return
+    if (!engine || chaseActive) return
     if (isRunning) {
       stopAnimation()
       statStatus.textContent = 'PAUSED'
@@ -242,13 +577,26 @@ async function bootstrap(): Promise<void> {
   }
 
   function triggerMaze(): void {
-    if (!engine) return
+    if (!engine || chaseActive) return
     stopAnimation()
     const { cells, computeMs } = engine.generateMaze(board.cols, board.rows)
-    board.applyGeneratedMaze(cells)
+    board.applyMapCells(cells, { row: 1, col: 1 }, { row: board.rows - 2, col: board.cols - 2 })
     resetStats()
     statTime.textContent = formatMs(computeMs)
     statStatus.textContent = 'MAZE GENERATED'
+    if (!comparePanel.hidden) refreshCompareTable()
+  }
+
+  function loadPreset(presetId: PresetId): void {
+    if (!engine || chaseActive) return
+    stopAnimation()
+    const meta = PRESET_META[presetId]
+    const { cells, computeMs } = engine.generatePreset(presetId, board.cols, board.rows)
+    board.applyMapCells(cells, meta.start, meta.goal)
+    resetStats()
+    statTime.textContent = formatMs(computeMs)
+    statStatus.textContent = meta.label
+    if (!comparePanel.hidden) refreshCompareTable()
   }
 
   for (const tab of algoTabs) {
@@ -256,6 +604,19 @@ async function bootstrap(): Promise<void> {
       selectAlgorithm(Number(tab.dataset.algo) as AlgoId)
     })
   }
+
+  for (const btn of presetBtns) {
+    btn.addEventListener('click', () => {
+      loadPreset(Number(btn.dataset.preset) as PresetId)
+    })
+  }
+
+  compareBtn.addEventListener('click', toggleCompare)
+  compareCloseBtn.addEventListener('click', closeCompare)
+  chaseBtn.addEventListener('click', () => (chaseActive ? exitChaseMode() : startChaseSession()))
+  chaseStopBtn.addEventListener('click', exitChaseMode)
+  chaseExitBtn.addEventListener('click', exitChaseMode)
+  chaseRestartBtn.addEventListener('click', startChaseSession)
 
   viewBtn.addEventListener('click', toggleCameraView)
   brushWallBtn.addEventListener('click', () => setBrush(CellType.Wall))
@@ -273,14 +634,52 @@ async function bootstrap(): Promise<void> {
     stopAnimation()
     board.clearWalls()
     resetStats()
+    if (!comparePanel.hidden) refreshCompareTable()
   })
 
-  // Keyboard shortcuts for fast exploration
+  // Keyboard shortcuts & Chase Mode WASD controls
   window.addEventListener('keydown', (e) => {
     if (e.target instanceof HTMLInputElement) return
+
+    if (e.key === 'Escape') {
+      if (chaseActive) {
+        exitChaseMode()
+        return
+      }
+      if (!comparePanel.hidden) {
+        closeCompare()
+        return
+      }
+    }
+
+    if (chaseActive) {
+      if (e.key === 'w' || e.key === 'W' || e.key === 'ArrowUp') {
+        e.preventDefault()
+        movePlayer(-1, 0)
+      } else if (e.key === 's' || e.key === 'S' || e.key === 'ArrowDown') {
+        e.preventDefault()
+        movePlayer(1, 0)
+      } else if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') {
+        e.preventDefault()
+        movePlayer(0, -1)
+      } else if (e.key === 'd' || e.key === 'D' || e.key === 'ArrowRight') {
+        e.preventDefault()
+        movePlayer(0, 1)
+      } else if (e.key === 'r' || e.key === 'R') {
+        startChaseSession()
+      } else if (e.key === 'v' || e.key === 'V') {
+        toggleCameraView()
+      }
+      return
+    }
+
     if (e.code === 'Space') {
       e.preventDefault()
       runSearch()
+    } else if (e.key === 'b' || e.key === 'B') {
+      toggleCompare()
+    } else if (e.key === 'g' || e.key === 'G') {
+      startChaseSession()
     } else if (e.key === 'm' || e.key === 'M') {
       triggerMaze()
     } else if (e.key === 'v' || e.key === 'V') {
@@ -294,8 +693,12 @@ async function bootstrap(): Promise<void> {
     } else if (e.key === '2') {
       selectAlgorithm(AlgoId.Dijkstra)
     } else if (e.key === '3') {
-      selectAlgorithm(AlgoId.BFS)
+      selectAlgorithm(AlgoId.BiBFS)
     } else if (e.key === '4') {
+      selectAlgorithm(AlgoId.BFS)
+    } else if (e.key === '5') {
+      selectAlgorithm(AlgoId.Greedy)
+    } else if (e.key === '6') {
       selectAlgorithm(AlgoId.DFS)
     }
   })

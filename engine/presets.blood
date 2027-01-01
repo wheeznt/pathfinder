@@ -1,0 +1,160 @@
+namespace pathfinder
+
+/// Menghasilkan 3 preset peta arsitektural untuk demonstrasi & perbandingan algoritma:
+///   0 = SWAMP (Rawa Berbobot: jebakan Lumpur 5x di tengah vs koridor memutar)
+///   1 = SPIRAL (Lorong Spiral: menguji efisiensi Bidirectional BFS & A*)
+///   2 = ROOMS (Ruang & Pintu Sempit: cocok untuk Benchmark maupun Chase Mode)
+pub fn generate_preset(preset_id: u32, width: u64, height: u64) -> Grid {
+    match preset_id {
+        0 => preset_swamp(width, height)
+        1 => preset_spiral(width, height)
+        2 => preset_rooms(width, height)
+        _ => preset_swamp(width, height)
+    }
+}
+
+priv fn preset_swamp(width: u64, height: u64) -> Grid {
+    let g = Grid.new(width, height)
+    if width < 9 || height < 7 {
+        return g
+    }
+
+    // Lautan lumpur di tengah dengan dua pulau tembok sebagai penyekat
+    let left_c = width / 4
+    let right_c = width - (width / 4) - 1
+    let top_r: u64 = 2
+    let bot_r = height - 3
+
+    for r in top_r..=bot_r {
+        for c in left_c..=right_c {
+            g.set_cell(r, c, .Mud)
+        }
+    }
+
+    // Dua barikade vertikal dengan celah di tengah (lumpur) dan ujung atas/bawah (lantai biasa)
+    let wall1 = left_c + 2
+    let wall2 = right_c - 2
+    let mid_r = height / 2
+
+    for r in 2..(height - 2) {
+        if r != mid_r {
+            g.set_cell(r, wall1, .Wall)
+            g.set_cell(r, wall2, .Wall)
+        }
+    }
+
+    // Koridor pintas bebas lumpur di tepi paling atas & paling bawah
+    for c in 0..width {
+        g.set_cell(0, c, .Empty)
+        g.set_cell(height - 1, c, .Empty)
+    }
+
+    g
+}
+
+priv fn preset_spiral(width: u64, height: u64) -> Grid {
+    let g = Grid.new(width, height)
+    if width < 9 || height < 7 {
+        return g
+    }
+
+    let top: u64 = 1
+    let bottom: u64 = height - 2
+    let left: u64 = 2
+    let right: u64 = width - 3
+    let layer: u64 = 0
+
+    while top + 2 < bottom && left + 3 < right {
+        // Dinding atas & bawah
+        for c in left..=right {
+            g.set_cell(top, c, .Wall)
+            g.set_cell(bottom, c, .Wall)
+        }
+        // Dinding kiri & kanan
+        for r in top..=bottom {
+            g.set_cell(r, left, .Wall)
+            g.set_cell(r, right, .Wall)
+        }
+
+        // Buka 1 pintu bergantian di sisi kiri / kanan setiap lapisan spiral
+        if layer % 2 == 0 {
+            g.set_cell(top + 1, left, .Empty)
+            g.set_cell(bottom - 1, right, .Empty)
+        } else {
+            g.set_cell(bottom - 1, left, .Empty)
+            g.set_cell(top + 1, right, .Empty)
+        }
+
+        top += 2
+        bottom -= 2
+        left += 3
+        right -= 3
+        layer += 1
+    }
+
+    // Pastikan titik pusat & tepi kiri/kanan terbuka
+    g.set_cell(height / 2, 1, .Empty)
+    g.set_cell(height / 2, width / 2, .Empty)
+    g.set_cell(height / 2, width - 2, .Empty)
+    g
+}
+
+priv fn preset_rooms(width: u64, height: u64) -> Grid {
+    let g = Grid.new(width, height)
+    if width < 11 || height < 9 {
+        return g
+    }
+
+    let mid_r = height / 2
+    let c1 = width / 3
+    let c2 = (width * 2) / 3
+
+    // Sekat vertikal membagi 3 ruangan besar
+    for r in 0..height {
+        g.set_cell(r, c1, .Wall)
+        g.set_cell(r, c2, .Wall)
+    }
+
+    // Sekat horizontal di ruangan tengah & pinggir
+    for c in 0..width {
+        if c != c1 && c != c2 {
+            g.set_cell(mid_r, c, .Wall)
+        }
+    }
+
+    // Buka pintu-pintu sempit (chokepoints) antar ruangan
+    g.set_cell(2, c1, .Empty)
+    g.set_cell(3, c1, .Empty)
+    g.set_cell(height - 3, c1, .Empty)
+    g.set_cell(height - 4, c1, .Empty)
+
+    g.set_cell(2, c2, .Empty)
+    g.set_cell(3, c2, .Empty)
+    g.set_cell(height - 3, c2, .Empty)
+    g.set_cell(height - 4, c2, .Empty)
+
+    // Pintu vertikal menembus sekat tengah
+    g.set_cell(mid_r, c1 / 2, .Empty)
+    g.set_cell(mid_r, c1 / 2 + 1, .Empty)
+    g.set_cell(mid_r, width / 2, .Empty)
+    g.set_cell(mid_r, c2 + (width - c2) / 2, .Empty)
+
+    // Jebakan lumpur di pintu tengah ruangan
+    if mid_r >= 2 && mid_r + 2 < height {
+        g.set_cell(mid_r - 1, width / 2, .Mud)
+        g.set_cell(mid_r, width / 2, .Mud)
+        g.set_cell(mid_r + 1, width / 2, .Mud)
+    }
+
+    // Pilar arsitektural di tengah ruangan kiri & kanan (seru untuk Chase Mode)
+    let left_mid = c1 / 2
+    let right_mid = c2 + (width - c2) / 2
+    if height >= 13 {
+        g.set_cell(3, left_mid, .Wall)
+        g.set_cell(height - 4, left_mid, .Wall)
+        g.set_cell(3, right_mid, .Wall)
+        g.set_cell(height - 4, right_mid, .Wall)
+    }
+
+    g
+}
