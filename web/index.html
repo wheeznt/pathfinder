@@ -249,84 +249,84 @@
         <div class="guide-body">
           <!-- Step 1: Board & Terrain -->
           <div class="guide-step" data-step-pane="0">
-            <p class="guide-kicker">STEP 01 / 04 — PAPAN 3D &amp; RINTANGAN</p>
-            <h2 id="guideTitle" class="guide-title">Gambar medanmu.</h2>
+            <p class="guide-kicker">STEP 01 / 04 — 3D BOARD &amp; TERRAIN</p>
+            <h2 id="guideTitle" class="guide-title">Shape the terrain.</h2>
             <div class="guide-list">
               <div class="guide-item">
                 <span class="gi-tag"><i style="background:#34D399"></i>S / <i style="background:#F0544F"></i>G</span>
-                <p><strong>Start (Hijau) &amp; Goal (Merah):</strong> Klik dan geser langsung di papan 3D untuk memindahkan titik awal dan tujuan.</p>
+                <p><strong>Start (Green) &amp; Goal (Red):</strong> Click and drag either beacon directly across the 3D board to reposition the start and destination nodes.</p>
               </div>
               <div class="guide-item">
                 <span class="gi-tag"><i style="background:#E8E6DF"></i>WALL</span>
-                <p><strong>Tembok solid:</strong> Penghalang yang tidak bisa dilewati algoritma. Klik &amp; drag di lantai untuk menggambar tembok (klik ulang untuk menghapus).</p>
+                <p><strong>Solid Wall:</strong> Impassable obstacle blocks. Left-click and drag on floor tiles to draw walls, or drag over existing walls to erase them.</p>
               </div>
               <div class="guide-item">
                 <span class="gi-tag"><i style="background:#6D421F"></i>MUD 5X</span>
-                <p><strong>Lumpur berbobot 5×:</strong> Bisa dilewati, tapi biayanya <strong>5 cost per kotak</strong> (lantai biasa = 1). Cocok untuk menguji algoritma mana yang pintar memutar.</p>
+                <p><strong>Weighted Mud (5×):</strong> Walkable terrain with a movement cost of <strong>5 per tile</strong> (normal floor = 1). Ideal for testing which algorithms smartly route around heavy terrain.</p>
               </div>
               <div class="guide-item">
-                <span class="gi-tag">KAMERA 3D</span>
-                <p><strong>Orbit &amp; Zoom:</strong> Drag area kosong (atau klik-kanan) untuk memutar kamera 3D, scroll untuk zoom, atau klik <strong>ISO 3D / TOP 2D</strong> untuk tampak atas.</p>
+                <span class="gi-tag">3D CAMERA</span>
+                <p><strong>Orbit &amp; Zoom:</strong> Drag empty space (or right-drag) to orbit the 3D board, scroll to zoom, or click <strong>ISO 3D / TOP 2D</strong> for a flat overhead view.</p>
               </div>
             </div>
           </div>
 
           <!-- Step 2: 6 Algorithms -->
           <div class="guide-step" data-step-pane="1" hidden>
-            <p class="guide-kicker">STEP 02 / 04 — 6 ALGORITMA BLOOD WASM</p>
-            <h2 class="guide-title">Pilih cara berpikirnya.</h2>
+            <p class="guide-kicker">STEP 02 / 04 — SIX BLOOD WASM ALGORITHMS</p>
+            <h2 class="guide-title">Choose how it thinks.</h2>
             <div class="guide-grid-2">
               <div class="guide-card">
                 <span class="gc-head"><b class="amber">01</b> A* (A-STAR)</span>
-                <p>Memakai Min-Heap + heuristik arah ke Goal. Dijamin jalur <strong>termurah</strong> (hindari Lumpur) dengan cek sel paling sedikit.</p>
+                <p>Binary Min-Heap + Manhattan heuristic. Guarantees the <strong>lowest-cost path</strong> (avoids Mud 5×) while scanning the fewest tiles.</p>
               </div>
               <div class="guide-card">
                 <span class="gc-head"><b class="amber">02</b> DIJKSTRA</span>
-                <p>Memakai Min-Heap tanpa heuristik. Menyebar merata ke segala arah dan dijamin menemukan jalur <strong>termurah</strong>.</p>
+                <p>Binary Min-Heap without heuristic. Expands uniformly in all directions and guarantees the <strong>lowest-cost weighted path</strong>.</p>
               </div>
               <div class="guide-card">
                 <span class="gc-head"><b class="amber">03</b> BI-BFS</span>
-                <p>Dua gelombang BFS jalan bareng dari Start &amp; Goal lalu bertemu di tengah. Langkah <strong>tersedikit</strong>, jauh lebih hemat dari BFS biasa.</p>
+                <p>Two BFS frontiers expand simultaneously from Start and Goal until they meet. Guarantees <strong>fewest hops</strong> with half the scan of BFS.</p>
               </div>
               <div class="guide-card">
                 <span class="gc-head"><b class="amber">04</b> BFS</span>
-                <p>Memakai Queue lapis demi lapis. Dijamin jumlah langkah tersedikit, tapi <strong>mengabaikan</strong> bobot Lumpur 5×.</p>
+                <p>FIFO Queue expanding layer by layer. Guarantees fewest steps, but <strong>ignores</strong> Mud 5× terrain weights.</p>
               </div>
               <div class="guide-card">
                 <span class="gc-head"><b class="amber">05</b> GREEDY</span>
-                <p>Hanya mengejar arah terdekat ke Goal. Sangat cepat, namun mudah terkecoh tembok/lumpur (<strong>tidak selalu optimal</strong>).</p>
+                <p>Follows the heuristic straight toward Goal. Very fast, but easily fooled by walls or mud (<strong>not guaranteed optimal</strong>).</p>
               </div>
               <div class="guide-card">
                 <span class="gc-head"><b class="amber">06</b> DFS</span>
-                <p>Memakai Stack—menyelam sedalam mungkin ke satu lorong dulu sebelum mundur. Jalur sering berkelok panjang.</p>
+                <p>LIFO Stack diving deep down a single corridor before backtracking. Produces winding, <strong>non-optimal</strong> routes.</p>
               </div>
             </div>
           </div>
 
           <!-- Step 3: Presets & Tools -->
           <div class="guide-step" data-step-pane="2" hidden>
-            <p class="guide-kicker">STEP 03 / 04 — PRESET PETA &amp; TOMBOL KONTROL</p>
-            <h2 class="guide-title">Peta instan &amp; kontrol.</h2>
+            <p class="guide-kicker">STEP 03 / 04 — MAP PRESETS &amp; CONTROLS</p>
+            <h2 class="guide-title">Instant maps &amp; tools.</h2>
             <div class="guide-list">
               <div class="guide-item">
                 <span class="gi-tag">SWAMP</span>
-                <p><strong>Preset Rawa Lumpur:</strong> Area Lumpur 5× besar di tengah—langsung memperlihatkan bedanya A* &amp; Dijkstra (memutar) vs BFS &amp; Greedy (menerobos).</p>
+                <p><strong>Weighted Swamp:</strong> A large Mud 5× basin in the center—highlights how A* &amp; Dijkstra detour around mud while BFS &amp; Greedy cut straight through.</p>
               </div>
               <div class="guide-item">
                 <span class="gi-tag">SPIRAL</span>
-                <p><strong>Preset Lorong Spiral:</strong> Koridor melingkar bertingkat untuk menguji efisiensi eksplorasi jalur panjang.</p>
+                <p><strong>Architectural Spiral:</strong> Nested concentric corridors built to test long-range traversal and Bidirectional BFS efficiency.</p>
               </div>
               <div class="guide-item">
                 <span class="gi-tag">ROOMS</span>
-                <p><strong>Preset Ruangan:</strong> Tiga ruangan berpintu sempit (<em>chokepoints</em>) + jebakan lumpur. Seru untuk perbandingan algoritma maupun Chase Mode.</p>
+                <p><strong>Chokepoint Rooms:</strong> Three chambers linked by narrow doorways and mud traps—great for benchmarks and Chase Mode.</p>
               </div>
               <div class="guide-item">
                 <span class="gi-tag amber">MAZE</span>
-                <p><strong>Labirin Acak:</strong> Menghasilkan labirin baru secara instan langsung di engine Blood WebAssembly.</p>
+                <p><strong>Random Maze:</strong> Carves a fresh solvable labyrinth on demand inside the Blood WebAssembly engine.</p>
               </div>
               <div class="guide-item">
                 <span class="gi-tag">CLEAR / RESET</span>
-                <p><strong>CLEAR</strong> hanya menghapus jejak animasi pencarian (tembok tetap aman). <strong>RESET</strong> mengosongkan seluruh papan menjadi bersih. Slider <strong>SPD</strong> mengatur kecepatan animasi.</p>
+                <p><strong>CLEAR</strong> removes only the search scan &amp; path overlay (keeps your walls and mud). <strong>RESET</strong> wipes the entire board clean. Use <strong>SPD</strong> to tune playback speed.</p>
               </div>
             </div>
           </div>
@@ -334,26 +334,32 @@
           <!-- Step 4: Compare & Chase Mode -->
           <div class="guide-step" data-step-pane="3" hidden>
             <p class="guide-kicker">STEP 04 / 04 — BENCHMARK &amp; CHASE ARENA</p>
-            <h2 class="guide-title">Bandingkan atau mainkan.</h2>
+            <h2 class="guide-title">Compare or play.</h2>
             <div class="guide-list">
               <div class="guide-item">
                 <span class="gi-tag amber">COMPARE</span>
-                <p>Menjalankan <strong>semua 6 algoritma Blood WASM sekaligus</strong> di peta yang sama lalu menampilkan tabel perbandingan <strong>Visited · Steps · Cost · Waktu (µs)</strong>. Klik baris mana saja untuk langsung memutarnya di papan 3D.</p>
+                <p>Runs <strong>all 6 Blood WASM algorithms simultaneously</strong> on the current board and opens a live comparison table of <strong>Visited · Steps · Cost · Compute Time (µs)</strong>. Click any row to play it on the 3D board.</p>
               </div>
               <div class="guide-item">
                 <span class="gi-tag" style="color:#F0544F">PLAY</span>
-                <p><strong>3D Chase Mode:</strong> Gerakkan beacon hijau pakai <strong>WASD / Panah</strong> untuk mengambil target emas sambil kabur dari <strong>Hunter merah</strong> yang mengejarmu real-time memakai <strong>A* Blood WASM</strong>!</p>
+                <p><strong>3D Chase Mode:</strong> Move the green beacon with <strong>WASD / Arrow keys</strong> to collect amber targets while escaping the red Hunter AI—recalculating its pursuit path in real time with <strong>Blood A*</strong>.</p>
               </div>
               <div class="guide-item">
                 <span class="gi-tag">SHORTCUTS</span>
-                <p><strong>Space</strong> Run/Stop · <strong>1–6</strong> Ganti algoritma · <strong>M</strong> Maze · <strong>B</strong> Compare · <strong>G</strong> Play Chase · <strong>V</strong> 3D/2D · <strong>C</strong> Clear · <strong>?</strong> Buka Guide lagi.</p>
+                <p><strong>Space</strong> Run/Stop · <strong>1–6</strong> Switch algorithm · <strong>M</strong> Maze · <strong>B</strong> Compare · <strong>G</strong> Play Chase · <strong>V</strong> 3D/2D · <strong>C</strong> Clear · <strong>?</strong> Reopen Guide.</p>
               </div>
             </div>
           </div>
         </div>
 
         <div class="guide-foot">
-          <span id="guideCounter" class="muted">01 / 04</span>
+          <div class="guide-foot-left">
+            <span id="guideCounter" class="muted">01 / 04</span>
+            <label class="guide-optout">
+              <input id="guideDontShow" type="checkbox" />
+              <span>DON'T SHOW AGAIN</span>
+            </label>
+          </div>
           <div class="guide-nav-btns">
             <button id="guidePrevBtn" type="button" class="hud-link" disabled>← PREV</button>
             <button id="guideNextBtn" type="button" class="hud-cta">NEXT →</button>

@@ -113,6 +113,7 @@ async function bootstrap(): Promise<void> {
   const guidePrevBtn = mustEl<HTMLButtonElement>('guidePrevBtn')
   const guideNextBtn = mustEl<HTMLButtonElement>('guideNextBtn')
   const guideCounter = mustEl<HTMLSpanElement>('guideCounter')
+  const guideDontShow = mustEl<HTMLInputElement>('guideDontShow')
   const guideTabs = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-guide-step]'))
   const guidePanes = Array.from(document.querySelectorAll<HTMLElement>('[data-step-pane]'))
 
@@ -152,7 +153,7 @@ async function bootstrap(): Promise<void> {
   let appMode: 'landing' | 'studio' = 'landing'
   let selectedAlgo: AlgoId = AlgoId.AStar
   let guideStep = 0
-  const GUIDE_STORAGE_KEY = 'pathfinder_studio_guide_seen'
+  const GUIDE_HIDE_KEY = 'pathfinder_studio_guide_hide'
   let rafId: number | null = null
   let ambientTimer: number | null = null
   let ambientCycle = 0
@@ -328,6 +329,7 @@ async function bootstrap(): Promise<void> {
 
   function openGuide(step = 0): void {
     guideStep = Math.max(0, Math.min(guidePanes.length - 1, step))
+    guideDontShow.checked = localStorage.getItem(GUIDE_HIDE_KEY) === '1'
     renderGuideStep()
     guideBackdrop.hidden = false
     guideBtn.classList.add('is-on')
@@ -336,7 +338,11 @@ async function bootstrap(): Promise<void> {
   function closeGuide(): void {
     guideBackdrop.hidden = true
     guideBtn.classList.remove('is-on')
-    localStorage.setItem(GUIDE_STORAGE_KEY, '1')
+    if (guideDontShow.checked) {
+      localStorage.setItem(GUIDE_HIDE_KEY, '1')
+    } else {
+      localStorage.removeItem(GUIDE_HIDE_KEY)
+    }
   }
 
   function enterStudio(options?: { algo?: AlgoId; autoRun?: boolean; startChase?: boolean }): void {
@@ -358,12 +364,14 @@ async function bootstrap(): Promise<void> {
     }
 
     if (options?.startChase) {
-      closeGuide()
+      guideBackdrop.hidden = true
+      guideBtn.classList.remove('is-on')
       startChaseSession()
     } else if (options?.autoRun) {
-      closeGuide()
+      guideBackdrop.hidden = true
+      guideBtn.classList.remove('is-on')
       runSearch()
-    } else if (!localStorage.getItem(GUIDE_STORAGE_KEY)) {
+    } else if (localStorage.getItem(GUIDE_HIDE_KEY) !== '1') {
       openGuide(0)
     }
   }
