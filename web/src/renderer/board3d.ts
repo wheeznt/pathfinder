@@ -36,6 +36,8 @@ export class Board3D {
   public brush: CellType = CellType.Wall
   public cameraMode: CameraMode = 'iso'
   public editingLocked = false
+  public ambientMode = true
+  private scrollProgress = 0
 
   private readonly canvas: HTMLCanvasElement
   private readonly callbacks: Board3DCallbacks
@@ -297,6 +299,21 @@ export class Board3D {
     }
   }
 
+  public setAmbientMode(enabled: boolean): void {
+    this.ambientMode = enabled
+    this.editingLocked = enabled
+    this.canvas.style.pointerEvents = enabled ? 'none' : 'auto'
+    if (!enabled) {
+      this.setCameraMode('iso')
+      this.fitDefaultRadius()
+      this.canvas.style.cursor = 'crosshair'
+    }
+  }
+
+  public setScrollProgress(progress: number): void {
+    this.scrollProgress = THREE.MathUtils.clamp(progress, 0, 1)
+  }
+
   public indexOf(row: number, col: number): number {
     return row * this.cols + col
   }
@@ -510,9 +527,18 @@ export class Board3D {
       const elapsed = this.clock.elapsedTime
 
       const camEase = 1 - Math.exp(-8 * dt)
-      this.theta += (this.targetTheta - this.theta) * camEase
-      this.phi += (this.targetPhi - this.phi) * camEase
-      this.radius += (this.targetRadius - this.radius) * camEase
+      if (this.ambientMode) {
+        const desiredTheta = -0.45 + elapsed * 0.09 + this.scrollProgress * 1.15
+        const desiredPhi = 0.88 - this.scrollProgress * 0.34
+        const desiredRadius = 35 - this.scrollProgress * 6
+        this.theta += (desiredTheta - this.theta) * (1 - Math.exp(-3.5 * dt))
+        this.phi += (desiredPhi - this.phi) * (1 - Math.exp(-4 * dt))
+        this.radius += (desiredRadius - this.radius) * (1 - Math.exp(-4 * dt))
+      } else {
+        this.theta += (this.targetTheta - this.theta) * camEase
+        this.phi += (this.targetPhi - this.phi) * camEase
+        this.radius += (this.targetRadius - this.radius) * camEase
+      }
 
       const sinPhi = Math.sin(this.phi)
       this.camera.position.set(

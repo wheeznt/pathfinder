@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>pathfinder — blood wasm 3d</title>
-  <meta name="description" content="3D interactive pathfinding visualizer, benchmark suite, and A* Chase mini-game powered by Blood WebAssembly." />
+  <meta name="description" content="Six pathfinding algorithms compiled from Blood to 28 KB WebAssembly, rendered live on a 3D architectural stage." />
   <meta name="theme-color" content="#1B1A18" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -13,150 +13,465 @@
     rel="stylesheet"
   />
 </head>
-<body>
-  <!-- Full-bleed 3D WebGL architectural stage -->
-  <canvas id="gl" aria-label="Interactive 3D pathfinding grid. Drag to draw walls or mud, drag empty space to orbit."></canvas>
+<body class="mode-landing">
+  <!-- Full-bleed 3D WebGL architectural stage (runs live behind Landing AND interactively in Studio) -->
+  <canvas id="gl" aria-label="Interactive 3D pathfinding grid powered by Blood WebAssembly."></canvas>
 
-  <!-- Quiet editorial hero stamp -->
-  <section class="hud-stamp" aria-hidden="true">
-    <h1 id="heroTitle" class="display-title">pathfinder</h1>
-    <p id="algoCaption" class="stamp-caption">01 / MIN-HEAP + MANHATTAN HEURISTIC — OPTIMAL WEIGHTED PATH</p>
-  </section>
+  <!-- ====================================================================== -->
+  <!-- LANDING PAGE (Editorial Swiss / skarvo Showcase)                       -->
+  <!-- ====================================================================== -->
+  <div id="landing" class="landing">
+    <header class="land-header">
+      <a href="#intro" class="brand">
+        <span>PATHFINDER</span>
+        <span class="slash">/</span>
+        <span id="landWasmBadge" class="muted">LOADING BLOOD WASM...</span>
+      </a>
 
-  <!-- Fixed Editorial Top Header -->
-  <header class="hud-bar hud-top">
-    <div class="brand">
-      <span>PATHFINDER</span>
-      <span class="slash">/</span>
-      <span id="wasmBadge" class="muted">LOADING BLOOD WASM...</span>
-    </div>
+      <nav class="land-nav" aria-label="Landing sections">
+        <a href="#intro">INTRO</a>
+        <a href="#algorithms">ALGORITHMS</a>
+        <a href="#architecture">ARCHITECTURE</a>
+        <a href="https://github.com/wheeznt/pathfinder" target="_blank" rel="noreferrer">GITHUB ↗</a>
+        <button id="landLaunchTopBtn" type="button" class="hud-cta">LAUNCH STUDIO</button>
+      </nav>
+    </header>
 
-    <nav id="algoNav" class="algo-nav" aria-label="Algorithms">
-      <button type="button" class="algo-tab is-active" data-algo="3"><b>01</b> A*</button>
-      <button type="button" class="algo-tab" data-algo="2"><b>02</b> DIJKSTRA</button>
-      <button type="button" class="algo-tab" data-algo="5"><b>03</b> BI-BFS</button>
-      <button type="button" class="algo-tab" data-algo="0"><b>04</b> BFS</button>
-      <button type="button" class="algo-tab" data-algo="4"><b>05</b> GREEDY</button>
-      <button type="button" class="algo-tab" data-algo="1"><b>06</b> DFS</button>
-    </nav>
+    <!-- 01 / HERO -->
+    <section id="intro" class="land-hero">
+      <div class="hero-top">
+        <h1 class="hero-wordmark">pathfinder</h1>
+      </div>
 
-    <div class="top-actions">
-      <button id="compareBtn" type="button" class="hud-link" disabled title="Benchmark all 6 Blood algorithms (B)">COMPARE</button>
-      <button id="chaseBtn" type="button" class="hud-link" disabled title="Play 3D A* Chase Mode (G)">PLAY</button>
-      <button id="viewBtn" type="button" class="hud-link" title="Switch 3D/2D camera (V)">ISO 3D</button>
-      <button id="runBtn" type="button" class="hud-cta" disabled title="Run algorithm (Space)">RUN A*</button>
-    </div>
-  </header>
+      <div class="hero-bottom">
+        <div class="hero-copy-block">
+          <p class="hero-copy">
+            Six search algorithms compiled from Blood to 28 KB WebAssembly.<br />
+            Step onto the 3D stage and watch them think.
+          </p>
+          <div class="hero-actions">
+            <button id="landLaunchBtn" type="button" class="hud-cta hud-cta-lg">LAUNCH 3D STUDIO</button>
+            <button id="landChaseBtn" type="button" class="hud-outline-lg">PLAY A* CHASE</button>
+          </div>
+        </div>
+      </div>
 
-  <!-- Benchmark Compare Overlay Panel -->
-  <section id="comparePanel" class="compare-panel" hidden aria-label="Algorithm benchmark comparison">
-    <div class="panel-head">
-      <span>BENCHMARK · 6 BLOOD WASM ALGORITHMS</span>
-      <button id="compareCloseBtn" type="button" class="panel-close">CLOSE [ESC]</button>
-    </div>
-    <table class="bench-table">
-      <thead>
-        <tr>
-          <th>ALGO</th>
-          <th>VISITED</th>
-          <th>STEPS</th>
-          <th>COST</th>
-          <th>WASM</th>
-        </tr>
-      </thead>
-      <tbody id="compareBody"></tbody>
-    </table>
-    <p class="panel-foot">CLICK ANY ROW TO VISUALIZE ON THE 3D BOARD · AMBER = OPTIMAL COST</p>
-  </section>
+      <div class="hero-meta">
+        <span>(01) LIVE 3D BLOOD WASM STAGE</span>
+        <span class="muted">SCROLL TO EXPLORE ↓</span>
+        <span class="muted">BLOOD V0.0.30 · THREE.JS</span>
+      </div>
+    </section>
 
-  <!-- Chase Mode Caught / Game Over Overlay -->
-  <section id="chaseOverlay" class="chase-overlay" hidden role="dialog" aria-label="Chase game over">
-    <p class="overlay-kicker">BLOOD A* HUNTER INTERCEPTED</p>
-    <h2 class="overlay-title">caught.</h2>
-    <div class="overlay-stats">
-      <span>SCORE <strong id="finalScore">00</strong></span>
-      <span class="dot">·</span>
-      <span>BEST <strong id="finalBest" class="amber">00</strong></span>
-    </div>
-    <div class="overlay-actions">
-      <button id="chaseRestartBtn" type="button" class="hud-cta">PLAY AGAIN [R]</button>
-      <button id="chaseExitBtn" type="button" class="hud-link">EXIT [ESC]</button>
-    </div>
-  </section>
+    <!-- 02 / ALGORITHMS INDEX -->
+    <section id="algorithms" class="land-section land-dark-veil">
+      <div class="land-inner">
+        <p class="sec-kicker">(02) / SIX SEARCH ALGORITHMS IN BLOOD</p>
+        <h2 class="sec-title">Six minds.<br />One grid.</h2>
 
-  <!-- Minimal Floating Bottom-Left Tool Dock (Visualizer Mode) -->
-  <aside id="toolDock" class="tool-dock" aria-label="Drawing and map tools">
-    <div class="dock-group" role="group" aria-label="Terrain brush">
-      <button id="brushWallBtn" type="button" class="dock-btn is-active">WALL</button>
-      <button id="brushMudBtn" type="button" class="dock-btn">MUD 5X</button>
-    </div>
+        <div class="algo-index">
+          <div class="algo-row">
+            <span class="ar-code">01</span>
+            <span class="ar-name">A* (A-Star)</span>
+            <span class="ar-struct">BINARY MIN-HEAP + MANHATTAN</span>
+            <span class="ar-opt amber">WEIGHTED OPTIMAL</span>
+            <button type="button" class="ar-try" data-try-algo="3">TRY IN 3D →</button>
+          </div>
+          <div class="algo-row">
+            <span class="ar-code">02</span>
+            <span class="ar-name">Dijkstra</span>
+            <span class="ar-struct">BINARY MIN-HEAP</span>
+            <span class="ar-opt amber">WEIGHTED OPTIMAL</span>
+            <button type="button" class="ar-try" data-try-algo="2">TRY IN 3D →</button>
+          </div>
+          <div class="algo-row">
+            <span class="ar-code">03</span>
+            <span class="ar-name">Bidirectional BFS</span>
+            <span class="ar-struct">DUAL LAYER-BY-LAYER QUEUES</span>
+            <span class="ar-opt">UNWEIGHTED OPTIMAL</span>
+            <button type="button" class="ar-try" data-try-algo="5">TRY IN 3D →</button>
+          </div>
+          <div class="algo-row">
+            <span class="ar-code">04</span>
+            <span class="ar-name">Breadth-First (BFS)</span>
+            <span class="ar-struct">FIFO RING QUEUE</span>
+            <span class="ar-opt">UNWEIGHTED OPTIMAL</span>
+            <button type="button" class="ar-try" data-try-algo="0">TRY IN 3D →</button>
+          </div>
+          <div class="algo-row">
+            <span class="ar-code">05</span>
+            <span class="ar-name">Greedy Best-First</span>
+            <span class="ar-struct">HEURISTIC-ONLY MIN-HEAP</span>
+            <span class="ar-opt muted">FAST · NON-OPTIMAL</span>
+            <button type="button" class="ar-try" data-try-algo="4">TRY IN 3D →</button>
+          </div>
+          <div class="algo-row">
+            <span class="ar-code">06</span>
+            <span class="ar-name">Depth-First (DFS)</span>
+            <span class="ar-struct">LIFO STACK</span>
+            <span class="ar-opt muted">CORRIDOR PROBE</span>
+            <button type="button" class="ar-try" data-try-algo="1">TRY IN 3D →</button>
+          </div>
+        </div>
+      </div>
+    </section>
 
-    <span class="dock-sep" aria-hidden="true"></span>
+    <!-- 03 / ARCHITECTURE & NUMBERS (Warm Paper Contrast Band, skarvo-style) -->
+    <section id="architecture" class="land-section land-paper">
+      <div class="land-inner">
+        <p class="sec-kicker">(03) / ARCHITECTURE &amp; ENGINE</p>
+        <h2 class="sec-title">Zero runtime bloat.<br />Pure Blood → WASM.</h2>
+        <hr class="paper-rule" />
 
-    <div class="dock-group" role="group" aria-label="Map presets">
-      <button type="button" class="dock-btn preset-btn" data-preset="0" title="Weighted Swamp preset">SWAMP</button>
-      <button type="button" class="dock-btn preset-btn" data-preset="1" title="Spiral Corridor preset">SPIRAL</button>
-      <button type="button" class="dock-btn preset-btn" data-preset="2" title="Chokepoint Rooms preset">ROOMS</button>
-      <button id="mazeBtn" type="button" class="dock-btn dock-accent" disabled title="Generate Blood Maze (M)">MAZE</button>
-    </div>
+        <div class="metrics-grid">
+          <div class="metric-item">
+            <div class="metric-val" id="landMetricSize">27.6 KB</div>
+            <div class="metric-label">STANDALONE .WASM BINARY · ZERO EXTERNAL IMPORTS</div>
+          </div>
+          <div class="metric-item">
+            <div class="metric-val">&lt; 0.1 MS</div>
+            <div class="metric-label">665-CELL A* COMPUTE TIME INSIDE THE BROWSER</div>
+          </div>
+          <div class="metric-item">
+            <div class="metric-val">14 / 14</div>
+            <div class="metric-label">BLOOD VM UNIT TESTS PASSING · 0 LINT FINDINGS</div>
+          </div>
+          <div class="metric-item">
+            <div class="metric-val">1 DRAW</div>
+            <div class="metric-label">THREE.JS INSTANCEDMESH · 60 FPS ARCHITECTURAL STAGE</div>
+          </div>
+        </div>
 
-    <span class="dock-sep" aria-hidden="true"></span>
+        <div class="pipeline-strip">
+          <span>ENGINE/*.BLOOD</span>
+          <span class="pipe-arrow">──▶</span>
+          <span>LLVM WASM-LD</span>
+          <span class="pipe-arrow">──▶</span>
+          <span>PATHFINDER.WASM</span>
+          <span class="pipe-arrow">──▶</span>
+          <span>TYPESCRIPT BRIDGE</span>
+          <span class="pipe-arrow">──▶</span>
+          <span>THREE.JS 3D STAGE</span>
+        </div>
 
-    <label class="dock-speed">
-      <span>SPD</span>
-      <input id="speedRange" type="range" min="1" max="10" value="6" />
-    </label>
+        <div class="arch-pillars">
+          <div>
+            <h3>MEMORY SAFETY WITHOUT GC</h3>
+            <p>All data structures—flat 1D grids, binary Min-Heap, dual queues, and seeded xorshift64 maze carver—are written from scratch in Blood with compile-time ownership checks.</p>
+          </div>
+          <div>
+            <h3>BENCHMARK ALL SIX AT ONCE</h3>
+            <p>Trigger Compare Mode on any custom drawing or preset map (Swamp, Spiral, Chokepoint Rooms) to inspect visited nodes, step count, weighted Mud 5× cost, and microsecond timing.</p>
+          </div>
+          <div>
+            <h3>REAL-TIME 3D A* CHASE ARENA</h3>
+            <p>Switch into Play Mode to navigate the 3D board with WASD while dodging a Hunter AI whose pursuit path recalculates inside Blood WebAssembly on every single move.</p>
+          </div>
+        </div>
+      </div>
+    </section>
 
-    <span class="dock-sep" aria-hidden="true"></span>
+    <!-- 04 / CLOSING CTA -->
+    <section id="launch" class="land-section land-close">
+      <div class="land-inner">
+        <p class="sec-kicker">(04) / STEP ONTO THE BOARD</p>
+        <h2 class="close-title">Clear grid ahead.</h2>
+        <div class="hero-actions">
+          <button id="landLaunchBottomBtn" type="button" class="hud-cta hud-cta-lg">OPEN 3D STUDIO</button>
+          <button id="landChaseBottomBtn" type="button" class="hud-outline-lg">START CHASE MODE</button>
+          <a
+            href="https://github.com/wheeznt/pathfinder"
+            target="_blank"
+            rel="noreferrer"
+            class="hud-outline-lg"
+          >
+            VIEW SOURCE ↗
+          </a>
+        </div>
 
-    <button id="clearPathBtn" type="button" class="dock-btn" title="Clear overlay (C)">CLEAR</button>
-    <button id="resetBtn" type="button" class="dock-btn" title="Reset grid">RESET</button>
-  </aside>
-
-  <!-- Chase Mode Bottom-Left HUD Bar (shown only while playing Chase Mode) -->
-  <aside id="chaseDock" class="tool-dock chase-dock" hidden aria-label="Chase mode controls">
-    <span class="chase-live"><i class="dot-live"></i>CHASE MODE</span>
-    <span class="dock-sep" aria-hidden="true"></span>
-    <span>SCORE <strong id="chaseScore" class="amber">00</strong></span>
-    <span class="dot">·</span>
-    <span>BEST <strong id="chaseBest">00</strong></span>
-    <span class="dock-sep" aria-hidden="true"></span>
-    <span class="muted">WASD / ARROWS MOVE · COLLECT AMBER · AVOID RED HUNTER</span>
-    <span class="dock-sep" aria-hidden="true"></span>
-    <button id="chaseStopBtn" type="button" class="dock-btn">EXIT [ESC]</button>
-  </aside>
-
-  <!-- Subtle Hovered Cell Coordinate Readout (bottom-right above footer) -->
-  <div id="cellReadout" class="cell-readout" aria-hidden="true">
-    LEFT-DRAG DRAW · DRAG VOID TO ORBIT · SCROLL ZOOM
+        <footer class="land-footer">
+          <span>PATHFINDER — BUILT WITH BLOOD V0.0.30, WEBASSEMBLY, TYPESCRIPT &amp; THREE.JS</span>
+          <span class="muted">OPEN SOURCE · WHEEZNT</span>
+        </footer>
+      </div>
+    </section>
   </div>
 
-  <!-- Fixed Editorial Bottom Status Bar -->
-  <footer class="hud-bar hud-bottom">
-    <div class="telemetry">
-      <span class="index-tag">(02)</span>
-      <span>VISITED <strong id="statVisited">000</strong></span>
-      <span class="dot">·</span>
-      <span>STEPS <strong id="statPath">000</strong></span>
-      <span class="dot">·</span>
-      <span>COST <strong id="statCost" class="amber">000</strong></span>
+  <!-- ====================================================================== -->
+  <!-- INTERACTIVE 3D STUDIO HUD (Visualizer + Benchmark + Chase Mode)        -->
+  <!-- ====================================================================== -->
+  <div id="studioHud" class="studio-hud" hidden>
+    <!-- Quiet editorial hero stamp -->
+    <section class="hud-stamp" aria-hidden="true">
+      <h1 id="heroTitle" class="display-title">pathfinder</h1>
+      <p id="algoCaption" class="stamp-caption">01 / MIN-HEAP + MANHATTAN HEURISTIC — OPTIMAL WEIGHTED PATH</p>
+    </section>
+
+    <!-- Fixed Editorial Top Header -->
+    <header class="hud-bar hud-top">
+      <div class="brand">
+        <button id="backHomeBtn" type="button" class="home-link" title="Back to Landing Page">← PATHFINDER</button>
+        <span class="slash">/</span>
+        <span id="wasmBadge" class="muted">LOADING BLOOD WASM...</span>
+      </div>
+
+      <nav id="algoNav" class="algo-nav" aria-label="Algorithms">
+        <button type="button" class="algo-tab is-active" data-algo="3"><b>01</b> A*</button>
+        <button type="button" class="algo-tab" data-algo="2"><b>02</b> DIJKSTRA</button>
+        <button type="button" class="algo-tab" data-algo="5"><b>03</b> BI-BFS</button>
+        <button type="button" class="algo-tab" data-algo="0"><b>04</b> BFS</button>
+        <button type="button" class="algo-tab" data-algo="4"><b>05</b> GREEDY</button>
+        <button type="button" class="algo-tab" data-algo="1"><b>06</b> DFS</button>
+      </nav>
+
+      <div class="top-actions">
+        <button id="guideBtn" type="button" class="hud-link" title="Open Studio Guide (?)">GUIDE</button>
+        <button id="compareBtn" type="button" class="hud-link" disabled title="Benchmark all 6 Blood algorithms (B)">COMPARE</button>
+        <button id="chaseBtn" type="button" class="hud-link" disabled title="Play 3D A* Chase Mode (G)">PLAY</button>
+        <button id="viewBtn" type="button" class="hud-link" title="Switch 3D/2D camera (V)">ISO 3D</button>
+        <button id="runBtn" type="button" class="hud-cta" disabled title="Run algorithm (Space)">RUN A*</button>
+      </div>
+    </header>
+
+    <!-- Interactive Studio Tutorial / Guide Modal -->
+    <div id="guideBackdrop" class="guide-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="guideTitle">
+      <section class="guide-modal">
+        <div class="guide-head">
+          <div class="guide-tabs" role="tablist" aria-label="Guide steps">
+            <button type="button" class="guide-tab is-active" data-guide-step="0"><b>01</b> TERRAIN</button>
+            <button type="button" class="guide-tab" data-guide-step="1"><b>02</b> ALGORITHMS</button>
+            <button type="button" class="guide-tab" data-guide-step="2"><b>03</b> MAPS &amp; TOOLS</button>
+            <button type="button" class="guide-tab" data-guide-step="3"><b>04</b> MODES</button>
+          </div>
+          <button id="guideSkipBtn" type="button" class="panel-close">SKIP [ESC]</button>
+        </div>
+
+        <div class="guide-body">
+          <!-- Step 1: Board & Terrain -->
+          <div class="guide-step" data-step-pane="0">
+            <p class="guide-kicker">STEP 01 / 04 — PAPAN 3D &amp; RINTANGAN</p>
+            <h2 id="guideTitle" class="guide-title">Gambar medanmu.</h2>
+            <div class="guide-list">
+              <div class="guide-item">
+                <span class="gi-tag"><i style="background:#34D399"></i>S / <i style="background:#F0544F"></i>G</span>
+                <p><strong>Start (Hijau) &amp; Goal (Merah):</strong> Klik dan geser langsung di papan 3D untuk memindahkan titik awal dan tujuan.</p>
+              </div>
+              <div class="guide-item">
+                <span class="gi-tag"><i style="background:#E8E6DF"></i>WALL</span>
+                <p><strong>Tembok solid:</strong> Penghalang yang tidak bisa dilewati algoritma. Klik &amp; drag di lantai untuk menggambar tembok (klik ulang untuk menghapus).</p>
+              </div>
+              <div class="guide-item">
+                <span class="gi-tag"><i style="background:#6D421F"></i>MUD 5X</span>
+                <p><strong>Lumpur berbobot 5×:</strong> Bisa dilewati, tapi biayanya <strong>5 cost per kotak</strong> (lantai biasa = 1). Cocok untuk menguji algoritma mana yang pintar memutar.</p>
+              </div>
+              <div class="guide-item">
+                <span class="gi-tag">KAMERA 3D</span>
+                <p><strong>Orbit &amp; Zoom:</strong> Drag area kosong (atau klik-kanan) untuk memutar kamera 3D, scroll untuk zoom, atau klik <strong>ISO 3D / TOP 2D</strong> untuk tampak atas.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Step 2: 6 Algorithms -->
+          <div class="guide-step" data-step-pane="1" hidden>
+            <p class="guide-kicker">STEP 02 / 04 — 6 ALGORITMA BLOOD WASM</p>
+            <h2 class="guide-title">Pilih cara berpikirnya.</h2>
+            <div class="guide-grid-2">
+              <div class="guide-card">
+                <span class="gc-head"><b class="amber">01</b> A* (A-STAR)</span>
+                <p>Memakai Min-Heap + heuristik arah ke Goal. Dijamin jalur <strong>termurah</strong> (hindari Lumpur) dengan cek sel paling sedikit.</p>
+              </div>
+              <div class="guide-card">
+                <span class="gc-head"><b class="amber">02</b> DIJKSTRA</span>
+                <p>Memakai Min-Heap tanpa heuristik. Menyebar merata ke segala arah dan dijamin menemukan jalur <strong>termurah</strong>.</p>
+              </div>
+              <div class="guide-card">
+                <span class="gc-head"><b class="amber">03</b> BI-BFS</span>
+                <p>Dua gelombang BFS jalan bareng dari Start &amp; Goal lalu bertemu di tengah. Langkah <strong>tersedikit</strong>, jauh lebih hemat dari BFS biasa.</p>
+              </div>
+              <div class="guide-card">
+                <span class="gc-head"><b class="amber">04</b> BFS</span>
+                <p>Memakai Queue lapis demi lapis. Dijamin jumlah langkah tersedikit, tapi <strong>mengabaikan</strong> bobot Lumpur 5×.</p>
+              </div>
+              <div class="guide-card">
+                <span class="gc-head"><b class="amber">05</b> GREEDY</span>
+                <p>Hanya mengejar arah terdekat ke Goal. Sangat cepat, namun mudah terkecoh tembok/lumpur (<strong>tidak selalu optimal</strong>).</p>
+              </div>
+              <div class="guide-card">
+                <span class="gc-head"><b class="amber">06</b> DFS</span>
+                <p>Memakai Stack—menyelam sedalam mungkin ke satu lorong dulu sebelum mundur. Jalur sering berkelok panjang.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Step 3: Presets & Tools -->
+          <div class="guide-step" data-step-pane="2" hidden>
+            <p class="guide-kicker">STEP 03 / 04 — PRESET PETA &amp; TOMBOL KONTROL</p>
+            <h2 class="guide-title">Peta instan &amp; kontrol.</h2>
+            <div class="guide-list">
+              <div class="guide-item">
+                <span class="gi-tag">SWAMP</span>
+                <p><strong>Preset Rawa Lumpur:</strong> Area Lumpur 5× besar di tengah—langsung memperlihatkan bedanya A* &amp; Dijkstra (memutar) vs BFS &amp; Greedy (menerobos).</p>
+              </div>
+              <div class="guide-item">
+                <span class="gi-tag">SPIRAL</span>
+                <p><strong>Preset Lorong Spiral:</strong> Koridor melingkar bertingkat untuk menguji efisiensi eksplorasi jalur panjang.</p>
+              </div>
+              <div class="guide-item">
+                <span class="gi-tag">ROOMS</span>
+                <p><strong>Preset Ruangan:</strong> Tiga ruangan berpintu sempit (<em>chokepoints</em>) + jebakan lumpur. Seru untuk perbandingan algoritma maupun Chase Mode.</p>
+              </div>
+              <div class="guide-item">
+                <span class="gi-tag amber">MAZE</span>
+                <p><strong>Labirin Acak:</strong> Menghasilkan labirin baru secara instan langsung di engine Blood WebAssembly.</p>
+              </div>
+              <div class="guide-item">
+                <span class="gi-tag">CLEAR / RESET</span>
+                <p><strong>CLEAR</strong> hanya menghapus jejak animasi pencarian (tembok tetap aman). <strong>RESET</strong> mengosongkan seluruh papan menjadi bersih. Slider <strong>SPD</strong> mengatur kecepatan animasi.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Step 4: Compare & Chase Mode -->
+          <div class="guide-step" data-step-pane="3" hidden>
+            <p class="guide-kicker">STEP 04 / 04 — BENCHMARK &amp; CHASE ARENA</p>
+            <h2 class="guide-title">Bandingkan atau mainkan.</h2>
+            <div class="guide-list">
+              <div class="guide-item">
+                <span class="gi-tag amber">COMPARE</span>
+                <p>Menjalankan <strong>semua 6 algoritma Blood WASM sekaligus</strong> di peta yang sama lalu menampilkan tabel perbandingan <strong>Visited · Steps · Cost · Waktu (µs)</strong>. Klik baris mana saja untuk langsung memutarnya di papan 3D.</p>
+              </div>
+              <div class="guide-item">
+                <span class="gi-tag" style="color:#F0544F">PLAY</span>
+                <p><strong>3D Chase Mode:</strong> Gerakkan beacon hijau pakai <strong>WASD / Panah</strong> untuk mengambil target emas sambil kabur dari <strong>Hunter merah</strong> yang mengejarmu real-time memakai <strong>A* Blood WASM</strong>!</p>
+              </div>
+              <div class="guide-item">
+                <span class="gi-tag">SHORTCUTS</span>
+                <p><strong>Space</strong> Run/Stop · <strong>1–6</strong> Ganti algoritma · <strong>M</strong> Maze · <strong>B</strong> Compare · <strong>G</strong> Play Chase · <strong>V</strong> 3D/2D · <strong>C</strong> Clear · <strong>?</strong> Buka Guide lagi.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="guide-foot">
+          <span id="guideCounter" class="muted">01 / 04</span>
+          <div class="guide-nav-btns">
+            <button id="guidePrevBtn" type="button" class="hud-link" disabled>← PREV</button>
+            <button id="guideNextBtn" type="button" class="hud-cta">NEXT →</button>
+          </div>
+        </div>
+      </section>
     </div>
 
-    <div class="status-center">
-      <span id="statStatus">READY</span>
+    <!-- Benchmark Compare Overlay Panel -->
+    <section id="comparePanel" class="compare-panel" hidden aria-label="Algorithm benchmark comparison">
+      <div class="panel-head">
+        <span>BENCHMARK · 6 BLOOD WASM ALGORITHMS</span>
+        <button id="compareCloseBtn" type="button" class="panel-close">CLOSE [ESC]</button>
+      </div>
+      <table class="bench-table">
+        <thead>
+          <tr>
+            <th>ALGO</th>
+            <th>VISITED</th>
+            <th>STEPS</th>
+            <th>COST</th>
+            <th>WASM</th>
+          </tr>
+        </thead>
+        <tbody id="compareBody"></tbody>
+      </table>
+      <p class="panel-foot">CLICK ANY ROW TO VISUALIZE ON THE 3D BOARD · AMBER = OPTIMAL COST</p>
+    </section>
+
+    <!-- Chase Mode Caught / Game Over Overlay -->
+    <section id="chaseOverlay" class="chase-overlay" hidden role="dialog" aria-label="Chase game over">
+      <p class="overlay-kicker">BLOOD A* HUNTER INTERCEPTED</p>
+      <h2 class="overlay-title">caught.</h2>
+      <div class="overlay-stats">
+        <span>SCORE <strong id="finalScore">00</strong></span>
+        <span class="dot">·</span>
+        <span>BEST <strong id="finalBest" class="amber">00</strong></span>
+      </div>
+      <div class="overlay-actions">
+        <button id="chaseRestartBtn" type="button" class="hud-cta">PLAY AGAIN [R]</button>
+        <button id="chaseExitBtn" type="button" class="hud-link">EXIT [ESC]</button>
+      </div>
+    </section>
+
+    <!-- Minimal Floating Bottom-Left Tool Dock (Visualizer Mode) -->
+    <aside id="toolDock" class="tool-dock" aria-label="Drawing and map tools">
+      <div class="dock-group" role="group" aria-label="Terrain brush">
+        <button id="brushWallBtn" type="button" class="dock-btn is-active">WALL</button>
+        <button id="brushMudBtn" type="button" class="dock-btn">MUD 5X</button>
+      </div>
+
+      <span class="dock-sep" aria-hidden="true"></span>
+
+      <div class="dock-group" role="group" aria-label="Map presets">
+        <button type="button" class="dock-btn preset-btn" data-preset="0" title="Weighted Swamp preset">SWAMP</button>
+        <button type="button" class="dock-btn preset-btn" data-preset="1" title="Spiral Corridor preset">SPIRAL</button>
+        <button type="button" class="dock-btn preset-btn" data-preset="2" title="Chokepoint Rooms preset">ROOMS</button>
+        <button id="mazeBtn" type="button" class="dock-btn dock-accent" disabled title="Generate Blood Maze (M)">MAZE</button>
+      </div>
+
+      <span class="dock-sep" aria-hidden="true"></span>
+
+      <label class="dock-speed">
+        <span>SPD</span>
+        <input id="speedRange" type="range" min="1" max="10" value="6" />
+      </label>
+
+      <span class="dock-sep" aria-hidden="true"></span>
+
+      <button id="clearPathBtn" type="button" class="dock-btn" title="Clear overlay (C)">CLEAR</button>
+      <button id="resetBtn" type="button" class="dock-btn" title="Reset grid">RESET</button>
+    </aside>
+
+    <!-- Chase Mode Bottom-Left HUD Bar -->
+    <aside id="chaseDock" class="tool-dock chase-dock" hidden aria-label="Chase mode controls">
+      <span class="chase-live"><i class="dot-live"></i>CHASE MODE</span>
+      <span class="dock-sep" aria-hidden="true"></span>
+      <span>SCORE <strong id="chaseScore" class="amber">00</strong></span>
       <span class="dot">·</span>
-      <span>WASM <strong id="statTime" class="amber">—</strong></span>
+      <span>BEST <strong id="chaseBest">00</strong></span>
+      <span class="dock-sep" aria-hidden="true"></span>
+      <span class="muted">WASD / ARROWS MOVE · COLLECT AMBER · AVOID RED HUNTER</span>
+      <span class="dock-sep" aria-hidden="true"></span>
+      <button id="chaseStopBtn" type="button" class="dock-btn">EXIT [ESC]</button>
+    </aside>
+
+    <!-- Subtle Hovered Cell Coordinate Readout -->
+    <div id="cellReadout" class="cell-readout" aria-hidden="true">
+      LEFT-DRAG DRAW · DRAG VOID TO ORBIT · SCROLL ZOOM
     </div>
 
-    <div class="legend" aria-label="Legend">
-      <span class="lg"><i style="background:#34D399"></i>S</span>
-      <span class="lg"><i style="background:#F0544F"></i>G</span>
-      <span class="lg"><i style="background:#E8E6DF"></i>WALL</span>
-      <span class="lg"><i style="background:#6D421F"></i>MUD</span>
-      <span class="lg"><i style="background:#3A5260"></i>SCAN</span>
-      <span class="lg"><i style="background:#FFBA19"></i>PATH</span>
-    </div>
-  </footer>
+    <!-- Fixed Editorial Bottom Status Bar -->
+    <footer class="hud-bar hud-bottom">
+      <div class="telemetry">
+        <span class="index-tag">(02)</span>
+        <span>VISITED <strong id="statVisited">000</strong></span>
+        <span class="dot">·</span>
+        <span>STEPS <strong id="statPath">000</strong></span>
+        <span class="dot">·</span>
+        <span>COST <strong id="statCost" class="amber">000</strong></span>
+      </div>
+
+      <div class="status-center">
+        <span id="statStatus">READY</span>
+        <span class="dot">·</span>
+        <span>WASM <strong id="statTime" class="amber">—</strong></span>
+      </div>
+
+      <div class="legend" aria-label="Legend">
+        <span class="lg"><i style="background:#34D399"></i>S</span>
+        <span class="lg"><i style="background:#F0544F"></i>G</span>
+        <span class="lg"><i style="background:#E8E6DF"></i>WALL</span>
+        <span class="lg"><i style="background:#6D421F"></i>MUD</span>
+        <span class="lg"><i style="background:#3A5260"></i>SCAN</span>
+        <span class="lg"><i style="background:#FFBA19"></i>PATH</span>
+      </div>
+    </footer>
+  </div>
 
   <script type="module" src="/src/main.ts"></script>
 </body>

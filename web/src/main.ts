@@ -83,6 +83,21 @@ function formatMs(ms: number): string {
 
 async function bootstrap(): Promise<void> {
   const canvasEl = mustEl<HTMLCanvasElement>('gl')
+
+  // Landing elements
+  const landingEl = mustEl<HTMLDivElement>('landing')
+  const studioHudEl = mustEl<HTMLDivElement>('studioHud')
+  const landWasmBadge = mustEl<HTMLSpanElement>('landWasmBadge')
+  const landMetricSize = mustEl<HTMLDivElement>('landMetricSize')
+  const landLaunchTopBtn = mustEl<HTMLButtonElement>('landLaunchTopBtn')
+  const landLaunchBtn = mustEl<HTMLButtonElement>('landLaunchBtn')
+  const landLaunchBottomBtn = mustEl<HTMLButtonElement>('landLaunchBottomBtn')
+  const landChaseBtn = mustEl<HTMLButtonElement>('landChaseBtn')
+  const landChaseBottomBtn = mustEl<HTMLButtonElement>('landChaseBottomBtn')
+  const backHomeBtn = mustEl<HTMLButtonElement>('backHomeBtn')
+  const tryAlgoBtns = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-try-algo]'))
+
+  // Studio HUD elements
   const heroTitle = mustEl<HTMLHeadingElement>('heroTitle')
   const wasmBadge = mustEl<HTMLSpanElement>('wasmBadge')
   const algoNav = mustEl<HTMLElement>('algoNav')
@@ -91,6 +106,15 @@ async function bootstrap(): Promise<void> {
   const chaseBtn = mustEl<HTMLButtonElement>('chaseBtn')
   const viewBtn = mustEl<HTMLButtonElement>('viewBtn')
   const runBtn = mustEl<HTMLButtonElement>('runBtn')
+  const guideBtn = mustEl<HTMLButtonElement>('guideBtn')
+
+  const guideBackdrop = mustEl<HTMLDivElement>('guideBackdrop')
+  const guideSkipBtn = mustEl<HTMLButtonElement>('guideSkipBtn')
+  const guidePrevBtn = mustEl<HTMLButtonElement>('guidePrevBtn')
+  const guideNextBtn = mustEl<HTMLButtonElement>('guideNextBtn')
+  const guideCounter = mustEl<HTMLSpanElement>('guideCounter')
+  const guideTabs = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-guide-step]'))
+  const guidePanes = Array.from(document.querySelectorAll<HTMLElement>('[data-step-pane]'))
 
   const comparePanel = mustEl<HTMLElement>('comparePanel')
   const compareBody = mustEl<HTMLTableSectionElement>('compareBody')
@@ -125,8 +149,13 @@ async function bootstrap(): Promise<void> {
   const algoTabs = Array.from(document.querySelectorAll<HTMLButtonElement>('.algo-tab'))
   const presetBtns = Array.from(document.querySelectorAll<HTMLButtonElement>('.preset-btn'))
 
+  let appMode: 'landing' | 'studio' = 'landing'
   let selectedAlgo: AlgoId = AlgoId.AStar
+  let guideStep = 0
+  const GUIDE_STORAGE_KEY = 'pathfinder_studio_guide_seen'
   let rafId: number | null = null
+  let ambientTimer: number | null = null
+  let ambientCycle = 0
   let isRunning = false
   let engine: PathfinderEngine | null = null
 
@@ -164,6 +193,14 @@ async function bootstrap(): Promise<void> {
     runBtn.classList.remove('is-stop')
   }
 
+  function stopAmbientShowcase(): void {
+    if (ambientTimer !== null) {
+      clearTimeout(ambientTimer)
+      ambientTimer = null
+    }
+    stopAnimation()
+  }
+
   function resetStats(): void {
     statVisited.textContent = '000'
     statPath.textContent = '000'
@@ -180,7 +217,7 @@ async function bootstrap(): Promise<void> {
       if (!comparePanel.hidden) refreshCompareTable()
     },
     onHoverCell: (pos) => {
-      if (chaseActive) return
+      if (appMode !== 'studio' || chaseActive) return
       if (!pos) {
         cellReadout.textContent = 'LEFT-DRAG DRAW · DRAG VOID TO ORBIT · SCROLL ZOOM'
         return
@@ -200,6 +237,155 @@ async function bootstrap(): Promise<void> {
       cellReadout.textContent = `CELL [R${r} · C${c}] — ${tag}`
     },
   })
+
+  // Start in ambient 3D showcase mode for the landing page
+  board.setAmbientMode(true)
+
+  function syncScrollParallax(): void {
+    if (appMode !== 'landing') return
+    const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight)
+    board.setScrollProgress(window.scrollY / maxScroll)
+  }
+
+  window.addEventListener('scroll', syncScrollParallax, { passive: true })
+
+  function runAmbientShowcaseCycle(): void {
+    if (appMode !== 'landing' || !engine) return
+    stopAnimation()
+
+    // Alternate between a fresh Blood Maze and curated presets behind the landing page
+    const pick = ambientCycle % 3
+    ambientCycle += 1
+
+    if (pick === 0) {
+      const { cells } = engine.generateMaze(board.cols, board.rows)
+      board.applyMapCells(cells, { row: 1, col: 1 }, { row: board.rows - 2, col: board.cols - 2 })
+    } else if (pick === 1) {
+      const { cells } = engine.generatePreset(PresetId.Swamp, board.cols, board.rows)
+      board.applyMapCells(cells, PRESET_META[PresetId.Swamp].start, PRESET_META[PresetId.Swamp].goal)
+    } else {
+      const { cells } = engine.generatePreset(PresetId.Rooms, board.cols, board.rows)
+      board.applyMapCells(cells, PRESET_META[PresetId.Rooms].start, PRESET_META[PresetId.Rooms].goal)
+    }
+
+    const res = engine.solve(
+      AlgoId.AStar,
+      board.cols,
+      board.rows,
+      board.start,
+      board.goal,
+      board.cells,
+    )
+
+    let vi = 0
+    let pi = 0
+    let phase: 'visit' | 'path' = 'visit'
+
+    const tick = (): void => {
+      if (appMode !== 'landing') return
+      if (phase === 'visit') {
+        for (let k = 0; k < 4 && vi < res.visited.length; k++) {
+          board.markVisited(res.visited[vi++])
+        }
+        if (vi >= res.visited.length) {
+          board.clearFrontier()
+          if (!res.found) {
+            ambientTimer = window.setTimeout(runAmbientShowcaseCycle, 2200)
+            return
+          }
+          phase = 'path'
+        }
+        rafId = requestAnimationFrame(tick)
+      } else {
+        for (let k = 0; k < 2 && pi < res.path.length; k++) {
+          board.markPathStep(res.path[pi++])
+        }
+        if (pi >= res.path.length) {
+          ambientTimer = window.setTimeout(runAmbientShowcaseCycle, 3400)
+          return
+        }
+        rafId = requestAnimationFrame(tick)
+      }
+    }
+
+    ambientTimer = window.setTimeout(() => {
+      if (appMode === 'landing') {
+        rafId = requestAnimationFrame(tick)
+      }
+    }, 600)
+  }
+
+  function renderGuideStep(): void {
+    const totalSteps = guidePanes.length
+    for (let i = 0; i < totalSteps; i++) {
+      guidePanes[i].hidden = i !== guideStep
+      guideTabs[i].classList.toggle('is-active', i === guideStep)
+    }
+    guideCounter.textContent = `${pad2(guideStep + 1)} / ${pad2(totalSteps)}`
+    guidePrevBtn.disabled = guideStep === 0
+    guideNextBtn.textContent = guideStep === totalSteps - 1 ? 'START STUDIO →' : 'NEXT →'
+  }
+
+  function openGuide(step = 0): void {
+    guideStep = Math.max(0, Math.min(guidePanes.length - 1, step))
+    renderGuideStep()
+    guideBackdrop.hidden = false
+    guideBtn.classList.add('is-on')
+  }
+
+  function closeGuide(): void {
+    guideBackdrop.hidden = true
+    guideBtn.classList.remove('is-on')
+    localStorage.setItem(GUIDE_STORAGE_KEY, '1')
+  }
+
+  function enterStudio(options?: { algo?: AlgoId; autoRun?: boolean; startChase?: boolean }): void {
+    stopAmbientShowcase()
+    appMode = 'studio'
+    document.body.classList.remove('mode-landing')
+    document.body.classList.add('mode-studio')
+    landingEl.hidden = true
+    studioHudEl.hidden = false
+    window.scrollTo(0, 0)
+
+    board.setAmbientMode(false)
+    board.clearOverlay()
+    resetStats()
+
+    if (options?.algo !== undefined) {
+      selectedAlgo = options.algo
+      syncAlgoUI()
+    }
+
+    if (options?.startChase) {
+      closeGuide()
+      startChaseSession()
+    } else if (options?.autoRun) {
+      closeGuide()
+      runSearch()
+    } else if (!localStorage.getItem(GUIDE_STORAGE_KEY)) {
+      openGuide(0)
+    }
+  }
+
+  function enterLanding(): void {
+    if (chaseActive) exitChaseMode()
+    stopAnimation()
+    closeCompare()
+    guideBackdrop.hidden = true
+    guideBtn.classList.remove('is-on')
+
+    appMode = 'landing'
+    document.body.classList.remove('mode-studio')
+    document.body.classList.add('mode-landing')
+    studioHudEl.hidden = true
+    landingEl.hidden = false
+    window.scrollTo(0, 0)
+
+    board.setAmbientMode(true)
+    board.setScrollProgress(0)
+    runAmbientShowcaseCycle()
+  }
 
   function setBrush(type: CellType): void {
     board.brush = type
@@ -286,7 +472,7 @@ async function bootstrap(): Promise<void> {
     compareBtn.classList.add('is-on')
   }
 
-  // ---- Chase Mini-Game Mode (Real-Time Blood A* Hunter) ----
+  // ---- Chase Mini-Game Mode ----
   function spawnChaseTarget(): void {
     const candidates: Pos[] = []
     for (let r = 0; r < board.rows; r++) {
@@ -345,8 +531,6 @@ async function bootstrap(): Promise<void> {
 
   function stepHunterAI(): void {
     if (!chaseActive || chaseCaught || !engine) return
-
-    // Mud slows the Hunter down by 1 tick
     if (hunterMudDelay > 0) {
       hunterMudDelay -= 1
       updateHunterPathDisplay()
@@ -388,7 +572,6 @@ async function bootstrap(): Promise<void> {
     hunterMudDelay = 0
     playerMoveCooldownUntil = 0
 
-    // Ensure Player and Hunter start far apart on walkable tiles
     if (
       Math.abs(board.start.row - board.goal.row) + Math.abs(board.start.col - board.goal.col) < 8 ||
       !board.isWalkable(board.start.row, board.start.col) ||
@@ -419,7 +602,6 @@ async function bootstrap(): Promise<void> {
     statStatus.textContent = 'HUNTING'
     cellReadout.textContent = 'WASD / ARROWS MOVE · DRAG TO ORBIT · MUD SLOWS BOTH SIDES'
 
-    // Dynamic tick speed: gets slightly faster as your score increases!
     chaseTimer = window.setInterval(stepHunterAI, 430)
   }
 
@@ -463,7 +645,6 @@ async function bootstrap(): Promise<void> {
 
     board.start = { row: nr, col: nc }
     const cellIdx = board.indexOf(nr, nc)
-    // Mud adds brief movement friction for the player too
     playerMoveCooldownUntil = now + (board.cells[cellIdx] === CellType.Mud ? 260 : 75)
 
     if (board.start.row === board.goal.row && board.start.col === board.goal.col) {
@@ -486,26 +667,8 @@ async function bootstrap(): Promise<void> {
     updateHunterPathDisplay()
   }
 
-  syncAlgoUI()
-
-  // Load Blood WebAssembly engine
-  try {
-    engine = await PathfinderEngine.load('./wasm/pathfinder.wasm')
-    const kb = (engine.binarySizeBytes / 1024).toFixed(1)
-    wasmBadge.className = 'ready'
-    wasmBadge.innerHTML = `<i class="dot-ok"></i>BLOOD WASM ${kb} KB`
-    runBtn.disabled = false
-    compareBtn.disabled = false
-    chaseBtn.disabled = false
-    mazeBtn.disabled = false
-  } catch (err) {
-    wasmBadge.textContent = 'WASM LOAD FAILED'
-    statStatus.textContent = err instanceof Error ? err.message.toUpperCase() : 'WASM ERROR'
-    return
-  }
-
   function runSearch(): void {
-    if (!engine || chaseActive) return
+    if (!engine || chaseActive || appMode !== 'studio') return
     if (isRunning) {
       stopAnimation()
       statStatus.textContent = 'PAUSED'
@@ -599,6 +762,58 @@ async function bootstrap(): Promise<void> {
     if (!comparePanel.hidden) refreshCompareTable()
   }
 
+  syncAlgoUI()
+
+  // Load Blood WebAssembly engine
+  try {
+    engine = await PathfinderEngine.load('./wasm/pathfinder.wasm')
+    const kb = (engine.binarySizeBytes / 1024).toFixed(1)
+    const badgeHtml = `<i class="dot-ok"></i>BLOOD WASM ${kb} KB`
+    wasmBadge.className = 'ready'
+    wasmBadge.innerHTML = badgeHtml
+    landWasmBadge.className = 'ready'
+    landWasmBadge.innerHTML = badgeHtml
+    landMetricSize.textContent = `${kb} KB`
+
+    runBtn.disabled = false
+    compareBtn.disabled = false
+    chaseBtn.disabled = false
+    mazeBtn.disabled = false
+
+    // Honor direct hash deep links (#studio or #chase)
+    if (window.location.hash === '#studio') {
+      enterStudio()
+    } else if (window.location.hash === '#chase') {
+      enterStudio({ startChase: true })
+    } else {
+      runAmbientShowcaseCycle()
+    }
+  } catch (err) {
+    wasmBadge.textContent = 'WASM LOAD FAILED'
+    landWasmBadge.textContent = 'WASM LOAD FAILED'
+    statStatus.textContent = err instanceof Error ? err.message.toUpperCase() : 'WASM ERROR'
+    return
+  }
+
+  // Landing Page CTA wiring
+  const openStudio = () => enterStudio()
+  const openChase = () => enterStudio({ startChase: true })
+
+  landLaunchTopBtn.addEventListener('click', openStudio)
+  landLaunchBtn.addEventListener('click', openStudio)
+  landLaunchBottomBtn.addEventListener('click', openStudio)
+  landChaseBtn.addEventListener('click', openChase)
+  landChaseBottomBtn.addEventListener('click', openChase)
+  backHomeBtn.addEventListener('click', enterLanding)
+
+  for (const btn of tryAlgoBtns) {
+    btn.addEventListener('click', () => {
+      const algo = Number(btn.dataset.tryAlgo) as AlgoId
+      enterStudio({ algo, autoRun: true })
+    })
+  }
+
+  // Studio controls wiring
   for (const tab of algoTabs) {
     tab.addEventListener('click', () => {
       selectAlgorithm(Number(tab.dataset.algo) as AlgoId)
@@ -608,6 +823,32 @@ async function bootstrap(): Promise<void> {
   for (const btn of presetBtns) {
     btn.addEventListener('click', () => {
       loadPreset(Number(btn.dataset.preset) as PresetId)
+    })
+  }
+
+  guideBtn.addEventListener('click', () => (guideBackdrop.hidden ? openGuide(0) : closeGuide()))
+  guideSkipBtn.addEventListener('click', closeGuide)
+  guideBackdrop.addEventListener('click', (e) => {
+    if (e.target === guideBackdrop) closeGuide()
+  })
+  guidePrevBtn.addEventListener('click', () => {
+    if (guideStep > 0) {
+      guideStep -= 1
+      renderGuideStep()
+    }
+  })
+  guideNextBtn.addEventListener('click', () => {
+    if (guideStep < guidePanes.length - 1) {
+      guideStep += 1
+      renderGuideStep()
+    } else {
+      closeGuide()
+    }
+  })
+  for (const tab of guideTabs) {
+    tab.addEventListener('click', () => {
+      guideStep = Number(tab.dataset.guideStep)
+      renderGuideStep()
     })
   }
 
@@ -637,11 +878,16 @@ async function bootstrap(): Promise<void> {
     if (!comparePanel.hidden) refreshCompareTable()
   })
 
-  // Keyboard shortcuts & Chase Mode WASD controls
+  // Keyboard shortcuts (active inside Studio mode)
   window.addEventListener('keydown', (e) => {
+    if (appMode !== 'studio') return
     if (e.target instanceof HTMLInputElement) return
 
     if (e.key === 'Escape') {
+      if (!guideBackdrop.hidden) {
+        closeGuide()
+        return
+      }
       if (chaseActive) {
         exitChaseMode()
         return
@@ -650,6 +896,23 @@ async function bootstrap(): Promise<void> {
         closeCompare()
         return
       }
+    }
+
+    if (!guideBackdrop.hidden) {
+      if (e.key === 'ArrowRight' || e.key === 'Enter') {
+        e.preventDefault()
+        if (guideStep < guidePanes.length - 1) {
+          guideStep += 1
+          renderGuideStep()
+        } else {
+          closeGuide()
+        }
+      } else if (e.key === 'ArrowLeft' && guideStep > 0) {
+        e.preventDefault()
+        guideStep -= 1
+        renderGuideStep()
+      }
+      return
     }
 
     if (chaseActive) {
@@ -688,6 +951,8 @@ async function bootstrap(): Promise<void> {
       stopAnimation()
       board.clearOverlay()
       resetStats()
+    } else if (e.key === '?') {
+      openGuide(0)
     } else if (e.key === '1') {
       selectAlgorithm(AlgoId.AStar)
     } else if (e.key === '2') {
