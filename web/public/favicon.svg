@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title">
+  <title id="title">Pathfinder favicon</title>
+  <rect width="256" height="256" fill="#1B1A18"/>
+  <g transform="translate(33.28, 33.28) scale(0.74)">
+  <g id="symbol">
+    <path fill="#EDECE7" d="M22 22 H144 V110 H72 V146 H22 Z"/>
+    <path fill="#EDECE7" d="M184 110 H234 V234 H112 V146 H184 Z"/>
+    <circle fill="#EDECE7" cx="49" cy="207" r="27"/>
+    <rect fill="#FFBA19" x="184" y="22" width="50" height="50"/>
+  </g>
+  </g>
+</svg>

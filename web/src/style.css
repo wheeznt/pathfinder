@@ -510,6 +510,18 @@ button:disabled {
   pointer-events: auto;
 }
 
+.brand-mark {
+  display: block;
+  flex-shrink: 0;
+  color: var(--paper);
+}
+
+.home-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .brand .slash {
   color: var(--muted);
 }

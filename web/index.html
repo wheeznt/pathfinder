@@ -6,6 +6,10 @@
   <title>pathfinder — 3D Pathfinding Algorithm Visualizer</title>
   <meta name="description" content="Interactive 3D visualizer and benchmark for 10 graph pathfinding algorithms, powered by a Blood WebAssembly engine." />
   <meta name="theme-color" content="#1B1A18" />
+  <link rel="icon" href="./favicon.ico" sizes="32x32" />
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+  <link rel="manifest" href="./site.webmanifest" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
@@ -23,6 +27,12 @@
   <div id="landing" class="landing">
     <header class="land-header">
       <a href="#intro" class="brand">
+        <svg class="brand-mark" viewBox="0 0 256 256" width="18" height="18" aria-hidden="true">
+          <path fill="currentColor" d="M27.2 27.2 H148.8 V111.8 H72.8 V148.8 H27.2 Z" />
+          <path fill="currentColor" d="M183.2 107.2 H228.8 V228.8 H107.2 V144.2 H183.2 Z" />
+          <circle fill="currentColor" cx="51" cy="205" r="24.8" />
+          <rect fill="#FFBA19" x="183.2" y="27.2" width="45.6" height="45.6" />
+        </svg>
         <span>PATHFINDER</span>
         <span class="slash">/</span>
         <span id="landWasmBadge" class="muted">LOADING ENGINE...</span>
@@ -50,8 +60,7 @@
       <div class="hero-bottom">
         <div class="hero-copy-block">
           <p class="hero-copy" data-i18n-html="hero.copy">
-            Ten pathfinding algorithms. One interactive 3D grid.<br />
-            Draw walls, drop weighted terrain, and watch how each search strategy finds its way.
+            Draw walls, paint mud, and watch ten pathfinding algorithms<br />work across the same 3D grid.
           </p>
           <div class="hero-actions">
             <button id="landLaunchBtn" type="button" class="hud-cta hud-cta-lg" data-i18n="hero.ctaStudio">LAUNCH 3D STUDIO</button>
@@ -61,7 +70,7 @@
       </div>
 
       <div class="hero-meta">
-        <span data-i18n="hero.metaLeft">(01) LIVE 3D PATHFINDING STAGE</span>
+        <span data-i18n="hero.metaLeft">(01) LIVE 3D GRID</span>
         <span class="muted" data-i18n="hero.metaMid">SCROLL TO EXPLORE ↓</span>
         <span class="muted" data-i18n="hero.metaRight">10 ALGORITHMS · ENGINE: BLOOD WASM</span>
       </div>
@@ -70,8 +79,8 @@
     <!-- 02 / ALGORITHMS INDEX -->
     <section id="algorithms" class="land-section land-dark-veil">
       <div class="land-inner">
-        <p class="sec-kicker" data-i18n="sec2.kicker">(02) / ALGORITHM CATALOGUE</p>
-        <h2 class="sec-title" data-i18n-html="sec2.title">Ten algorithms.<br />Ten ways to search.</h2>
+        <p class="sec-kicker" data-i18n="sec2.kicker">(02) / ALGORITHMS</p>
+        <h2 class="sec-title" data-i18n-html="sec2.title">How each algorithm<br />searches the grid.</h2>
 
         <div class="algo-index">
           <div class="algo-row">
@@ -151,26 +160,26 @@
     <!-- 03 / UNDER THE HOOD (Warm Paper Contrast Band) -->
     <section id="architecture" class="land-section land-paper">
       <div class="land-inner">
-        <p class="sec-kicker" data-i18n="sec3.kicker">(03) / VISUALIZATION &amp; ENGINE</p>
-        <h2 class="sec-title" data-i18n-html="sec3.title">Visualized in 3D.<br />Powered by Blood.</h2>
+        <p class="sec-kicker" data-i18n="sec3.kicker">(03) / UNDER THE HOOD</p>
+        <h2 class="sec-title" data-i18n-html="sec3.title">Built in Blood,<br />rendered in 3D.</h2>
         <hr class="paper-rule" />
 
         <div class="metrics-grid">
           <div class="metric-item">
             <div class="metric-val" data-i18n="sec3.m1Val">10 ALGOS</div>
-            <div class="metric-label" data-i18n="sec3.m1Lbl">WEIGHTED, UNWEIGHTED, BIDIRECTIONAL &amp; BOUNDED SEARCH</div>
+            <div class="metric-label" data-i18n="sec3.m1Lbl">WEIGHTED, UNWEIGHTED, BIDIRECTIONAL &amp; BOUNDED</div>
           </div>
           <div class="metric-item">
             <div class="metric-val">&lt; 0.1 MS</div>
-            <div class="metric-label" data-i18n="sec3.m2Lbl">AVERAGE 665-CELL SEARCH TIME IN WEBASSEMBLY</div>
+            <div class="metric-label" data-i18n="sec3.m2Lbl">AVG SEARCH TIME ACROSS 665 TILES IN WASM</div>
           </div>
           <div class="metric-item">
             <div class="metric-val">16 / 16</div>
-            <div class="metric-label" data-i18n="sec3.m3Lbl">AUTOMATED ENGINE UNIT TESTS PASSING · 0 LINT FINDINGS</div>
+            <div class="metric-label" data-i18n="sec3.m3Lbl">BLOOD UNIT TESTS PASSING · 0 LINT WARNINGS</div>
           </div>
           <div class="metric-item">
             <div class="metric-val" id="landMetricSize">34.7 KB</div>
-            <div class="metric-label" data-i18n="sec3.m4Lbl">STANDALONE BLOOD → WASM BINARY · ZERO IMPORTS</div>
+            <div class="metric-label" data-i18n="sec3.m4Lbl">SINGLE BLOOD → WASM BINARY · ZERO IMPORTS</div>
           </div>
         </div>
 
@@ -183,21 +192,21 @@
           <span class="pipe-arrow">──▶</span>
           <span>TYPESCRIPT BRIDGE</span>
           <span class="pipe-arrow">──▶</span>
-          <span data-i18n="sec3.pipe5">THREE.JS 3D STAGE</span>
+          <span data-i18n="sec3.pipe5">THREE.JS 3D VIEW</span>
         </div>
 
         <div class="arch-pillars">
           <div>
-            <h3 data-i18n="sec3.p1Title">SEE EVERY SEARCH STRATEGY</h3>
-            <p data-i18n="sec3.p1Body">Watch how informed heuristics (A*, Weighted A*, Bi-A*, Greedy), uniform weighted waves (Dijkstra, SPFA), dual-frontier queues (Bi-BFS), memory-capped beams, and raw stacks (DFS) behave on identical obstacles and Mud 5× terrain.</p>
+            <h3 data-i18n="sec3.p1Title">HOW THEY DIFFER</h3>
+            <p data-i18n="sec3.p1Body">Put A*, Dijkstra, BFS, Greedy, Beam, and DFS on the same map and their habits show up right away. Some route around 5× mud, some cut straight through it, and some dive into dead ends.</p>
           </div>
           <div>
-            <h3 data-i18n="sec3.p2Title">COMPARE &amp; PLAY IN 3D</h3>
-            <p data-i18n="sec3.p2Body">Run all ten algorithms simultaneously in Compare Mode to inspect visited counts, step length, weighted cost, and microsecond timing—or jump into 3D Chase Mode and try to outrun a live A* pursuer.</p>
+            <h3 data-i18n="sec3.p2Title">COMPARE OR PLAY</h3>
+            <p data-i18n="sec3.p2Body">Compare Mode runs all ten algorithms on your current board at once so you can check visited tiles, steps, total cost, and run time side by side. If you want a game instead, Chase Mode puts an A* hunter on your tail.</p>
           </div>
           <div>
-            <h3 data-i18n="sec3.p3Title">BLOOD + WEBASSEMBLY ENGINE</h3>
-            <p data-i18n="sec3.p3Body">Every graph structure—flat 1D grids, binary Min-Heap, queues, maze carver, and map presets—is written from scratch in the Blood programming language and compiled to standalone WebAssembly driving a 60 FPS Three.js board.</p>
+            <h3 data-i18n="sec3.p3Title">BLOOD + WEBASSEMBLY</h3>
+            <p data-i18n="sec3.p3Body">The grid, binary Min-Heap, queues, maze generator, and presets are all written in Blood and compiled to a single WebAssembly file. Three.js handles the 60 FPS 3D board on top of it.</p>
           </div>
         </div>
       </div>
@@ -206,7 +215,7 @@
     <!-- 04 / CLOSING CTA -->
     <section id="launch" class="land-section land-close">
       <div class="land-inner">
-        <p class="sec-kicker" data-i18n="sec4.kicker">(04) / STEP ONTO THE GRID</p>
+        <p class="sec-kicker" data-i18n="sec4.kicker">(04) / TRY IT</p>
         <h2 class="close-title" data-i18n="sec4.title">Clear grid ahead.</h2>
         <div class="hero-actions">
           <button id="landLaunchBottomBtn" type="button" class="hud-cta hud-cta-lg" data-i18n="sec4.ctaStudio">OPEN 3D STUDIO</button>
@@ -243,7 +252,15 @@
     <!-- Fixed Editorial Top Header -->
     <header class="hud-bar hud-top">
       <div class="brand">
-        <button id="backHomeBtn" type="button" class="home-link" title="Back to Landing Page">← PATHFINDER</button>
+        <button id="backHomeBtn" type="button" class="home-link" title="Back to Landing Page">
+          <svg class="brand-mark" viewBox="0 0 256 256" width="16" height="16" aria-hidden="true">
+            <path fill="currentColor" d="M27.2 27.2 H148.8 V111.8 H72.8 V148.8 H27.2 Z" />
+            <path fill="currentColor" d="M183.2 107.2 H228.8 V228.8 H107.2 V144.2 H183.2 Z" />
+            <circle fill="currentColor" cx="51" cy="205" r="24.8" />
+            <rect fill="#FFBA19" x="183.2" y="27.2" width="45.6" height="45.6" />
+          </svg>
+          <span>← PATHFINDER</span>
+        </button>
         <span class="slash">/</span>
         <span id="wasmBadge" class="muted">LOADING ENGINE...</span>
       </div>

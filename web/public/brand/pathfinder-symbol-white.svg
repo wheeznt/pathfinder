@@ -1,0 +1,9 @@
+<svg fill="#ffffff" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title"><title>Pathfinder logo</title>
+  <title id="title">Pathfinder symbol (color, light background)</title>
+  <g id="symbol">
+    <path fill="#ffffff" d="M26.0 26.0 H150.0 V113.0 H74.0 V150.0 H26.0 Z"/>
+    <path fill="#ffffff" d="M182.0 106.0 H230.0 V230.0 H106.0 V143.0 H182.0 Z"/>
+    <circle fill="#ffffff" cx="51.0" cy="205.0" r="26.0"/>
+    <rect fill="#ffffff" x="182.0" y="26.0" width="48.0" height="48.0"/>
+  </g>
+</svg>

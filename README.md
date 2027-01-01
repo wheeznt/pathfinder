@@ -1,3 +1,11 @@
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="web/public/brand/pathfinder-horizontal-color-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="web/public/brand/pathfinder-horizontal-color-light.svg" />
+    <img alt="Pathfinder" src="web/public/brand/pathfinder-horizontal-color-dark.svg" height="56" />
+  </picture>
+</p>
+
 # Pathfinder — 3D Pathfinding Algorithm Visualizer
 
 An interactive **3D Pathfinding Algorithm Visualizer, Benchmark Suite, and A\* Chase Arena** that demonstrates how **10 classic graph search algorithms** explore grids, handle walls & weighted terrain, and discover paths—powered under the hood by **[Blood](https://github.com/anomalyco/blood)** (`v0.0.30`) compiled to standalone **WebAssembly** and rendered with **Three.js + TypeScript**.
