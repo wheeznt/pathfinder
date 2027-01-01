@@ -72,7 +72,7 @@ test "dfs finds a valid path around obstacles" {
     check_path_valid(g, res.path, start, goal)
 }
 
-test "dijkstra and astar avoid heavy mud when detour is cheaper" {
+test "all optimal weighted algorithms avoid heavy mud identically" {
     let g = Grid.new(7, 3)
     for c in 1..6 {
         g.set_cell(1, c, .Mud)
@@ -84,17 +84,25 @@ test "dijkstra and astar avoid heavy mud when detour is cheaper" {
     let res_bfs = bfs(g, start, goal)
     let res_dij = dijkstra(g, start, goal)
     let res_astar = astar(g, start, goal)
+    let res_bi_astar = bidirectional_astar(g, start, goal)
+    let res_spfa = spfa(g, start, goal)
 
     assert res_bfs.found
     assert res_dij.found
     assert res_astar.found
+    assert res_bi_astar.found
+    assert res_spfa.found
 
     check_path_valid(g, res_dij.path, start, goal)
     check_path_valid(g, res_astar.path, start, goal)
+    check_path_valid(g, res_bi_astar.path, start, goal)
+    check_path_valid(g, res_spfa.path, start, goal)
 
     assert path_cost(g, res_bfs.path) == 26
     assert path_cost(g, res_dij.path) == 8
     assert path_cost(g, res_astar.path) == 8
+    assert path_cost(g, res_bi_astar.path) == 8
+    assert path_cost(g, res_spfa.path) == 8
 }
 
 test "astar visits fewer nodes than dijkstra on open grid" {
@@ -109,6 +117,23 @@ test "astar visits fewer nodes than dijkstra on open grid" {
     assert res_astar.found
     assert path_cost(g, res_dij.path) == path_cost(g, res_astar.path)
     assert res_astar.visited.len() < res_dij.visited.len()
+}
+
+test "weighted astar and beam search find valid paths around wall" {
+    let g = Grid.new(11, 7)
+    for r in 1..6 {
+        g.set_cell(r, 5, .Wall)
+    }
+    let start = Pos { row: 3, col: 1 }
+    let goal = Pos { row: 3, col: 9 }
+
+    let res_wa = weighted_astar(g, start, goal)
+    let res_beam = beam_search(g, start, goal)
+
+    assert res_wa.found
+    assert res_beam.found
+    check_path_valid(g, res_wa.path, start, goal)
+    check_path_valid(g, res_beam.path, start, goal)
 }
 
 test "greedy best-first finds a valid path around wall" {
@@ -140,6 +165,28 @@ test "bidirectional bfs matches bfs shortest length and visits fewer cells" {
     check_path_valid(g, res_bi.path, start, goal)
     assert res_bi.path.len() == res_bfs.path.len()
     assert res_bi.visited.len() < res_bfs.visited.len()
+}
+
+test "bidirectional astar and spfa match dijkstra cost on swamp preset" {
+    let g = generate_preset(0, 35, 19)
+    let start = Pos { row: 9, col: 1 }
+    let goal = Pos { row: 9, col: 33 }
+
+    let res_dij = dijkstra(g, start, goal)
+    let res_bi = bidirectional_astar(g, start, goal)
+    let res_spfa = spfa(g, start, goal)
+
+    assert res_dij.found
+    assert res_bi.found
+    assert res_spfa.found
+
+    check_path_valid(g, res_bi.path, start, goal)
+    check_path_valid(g, res_spfa.path, start, goal)
+
+    let optimal = path_cost(g, res_dij.path)
+    assert path_cost(g, res_bi.path) == optimal
+    assert path_cost(g, res_spfa.path) == optimal
+    assert res_bi.visited.len() < res_dij.visited.len()
 }
 
 test "generated maze is always solvable between corners" {

@@ -11,6 +11,10 @@ export const enum AlgoId {
   AStar = 3,
   Greedy = 4,
   BiBFS = 5,
+  WeightedAStar = 6,
+  BiAStar = 7,
+  Beam = 8,
+  SPFA = 9,
 }
 
 export const enum PresetId {
@@ -18,6 +22,19 @@ export const enum PresetId {
   Spiral = 1,
   Rooms = 2,
 }
+
+export const ALL_ALGO_ORDER: readonly AlgoId[] = [
+  AlgoId.AStar,
+  AlgoId.WeightedAStar,
+  AlgoId.BiAStar,
+  AlgoId.Dijkstra,
+  AlgoId.SPFA,
+  AlgoId.BiBFS,
+  AlgoId.BFS,
+  AlgoId.Greedy,
+  AlgoId.Beam,
+  AlgoId.DFS,
+]
 
 export interface Pos {
   row: number
@@ -86,8 +103,7 @@ interface BloodWasmExports {
 }
 
 /**
- * Type-safe bridge antara TypeScript frontend dan engine Blood WebAssembly.
- * Mengelola alokasi & dealokasi memori scratch di WASM (blood_alloc / blood_free).
+ * Type-safe bridge between the TypeScript frontend and the Blood WebAssembly pathfinding engine.
  */
 export class PathfinderEngine {
   private readonly exports: BloodWasmExports
@@ -142,7 +158,7 @@ export class PathfinderEngine {
       if (visitedPtr) e.blood_free(visitedPtr, idxBufBytes)
       if (pathPtr) e.blood_free(pathPtr, idxBufBytes)
       if (countsPtr) e.blood_free(countsPtr, countsBytes)
-      throw new Error('Blood WASM memory allocation failed')
+      throw new Error('WASM memory allocation failed')
     }
 
     try {
@@ -199,15 +215,7 @@ export class PathfinderEngine {
     goal: Pos,
     cells: Uint8Array,
   ): BenchmarkRow[] {
-    const order: AlgoId[] = [
-      AlgoId.AStar,
-      AlgoId.Dijkstra,
-      AlgoId.BiBFS,
-      AlgoId.BFS,
-      AlgoId.Greedy,
-      AlgoId.DFS,
-    ]
-    return order.map((algoId) => {
+    return ALL_ALGO_ORDER.map((algoId) => {
       const res = this.solve(algoId, width, height, start, goal, cells)
       return {
         algoId,
@@ -225,7 +233,7 @@ export class PathfinderEngine {
     const e = this.exports
     const outPtr = e.blood_alloc(total, 16) >>> 0
     if (!outPtr) {
-      throw new Error('Blood WASM memory allocation failed for maze')
+      throw new Error('WASM memory allocation failed for maze')
     }
 
     const seedLo = (Math.floor(Math.random() * 0xffffffff) ^ Date.now()) >>> 0
@@ -236,7 +244,7 @@ export class PathfinderEngine {
       const ok = e.wasm_generate_maze(width, height, seedLo, seedHi, outPtr, total) >>> 0
       const computeMs = performance.now() - t0
       if (ok !== 1) {
-        throw new Error('Blood WASM maze generation failed')
+        throw new Error('WASM maze generation failed')
       }
 
       const cells = new Uint8Array(e.memory.buffer, outPtr, total).slice()
@@ -251,7 +259,7 @@ export class PathfinderEngine {
     const e = this.exports
     const outPtr = e.blood_alloc(total, 16) >>> 0
     if (!outPtr) {
-      throw new Error('Blood WASM memory allocation failed for preset')
+      throw new Error('WASM memory allocation failed for preset')
     }
 
     try {
@@ -259,7 +267,7 @@ export class PathfinderEngine {
       const ok = e.wasm_generate_preset(presetId, width, height, outPtr, total) >>> 0
       const computeMs = performance.now() - t0
       if (ok !== 1) {
-        throw new Error('Blood WASM preset generation failed')
+        throw new Error('WASM preset generation failed')
       }
 
       const cells = new Uint8Array(e.memory.buffer, outPtr, total).slice()

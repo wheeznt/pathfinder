@@ -1,6 +1,6 @@
 namespace pathfinder
 
-/// Jarak Manhattan |r1 - r2| + |c1 - c2| sebagai heuristik admissible untuk A* & Greedy.
+/// Jarak Manhattan |r1 - r2| + |c1 - c2| sebagai heuristik admissible untuk A*, Greedy, dan Beam.
 pub fn manhattan(a: Pos, b: Pos) -> u64 {
     let dr = if a.row >= b.row { a.row - b.row } else { b.row - a.row }
     let dc = if a.col >= b.col { a.col - b.col } else { b.col - a.col }
@@ -59,7 +59,6 @@ pub fn dfs(g: Grid, start: Pos, goal: Pos) -> SearchResult {
             }
         }
 
-        // Push tetangga dari belakang agar urutan eksplorasi tetap Atas -> Kanan -> Bawah -> Kiri
         let nbs = g.neighbors(cur)
         let k = nbs.len()
         while k > 0 {
@@ -75,8 +74,9 @@ pub fn dfs(g: Grid, start: Pos, goal: Pos) -> SearchResult {
     SearchResult.not_found(move visited)
 }
 
-/// Implementasi bersama untuk Dijkstra (use_heuristic = false) dan A* (use_heuristic = true).
-priv fn weighted_search(g: Grid, start: Pos, goal: Pos, use_heuristic: bool) -> SearchResult {
+/// Implementasi bersama untuk Dijkstra (h_num=0), A* (h_num=2, h_den=2),
+/// dan Weighted A* (h_num=5, h_den=2 => bobot heuristik 2.5x).
+priv fn weighted_search(g: Grid, start: Pos, goal: Pos, h_num: u64, h_den: u64) -> SearchResult {
     let total = g.len()
     if total == 0 || !g.in_bounds(start.row, start.col) || !g.in_bounds(goal.row, goal.col) {
         return SearchResult.not_found([])
@@ -97,7 +97,7 @@ priv fn weighted_search(g: Grid, start: Pos, goal: Pos, use_heuristic: bool) -> 
     let open = MinHeap.with_capacity(total)
 
     dist[start_idx] = 0
-    let start_h = if use_heuristic { manhattan(start, goal) } else { 0 }
+    let start_h = if h_num > 0 { (manhattan(start, goal) * h_num) / h_den } else { 0 }
     open.push(HeapNode { priority: start_h, idx: start_idx })
 
     while !open.is_empty() {
@@ -130,7 +130,7 @@ priv fn weighted_search(g: Grid, start: Pos, goal: Pos, use_heuristic: bool) -> 
             if next_g < dist[nxt] {
                 dist[nxt] = next_g
                 parent[nxt] = cur
-                let h = if use_heuristic { manhattan(g.pos_of(nxt), goal) } else { 0 }
+                let h = if h_num > 0 { (manhattan(g.pos_of(nxt), goal) * h_num) / h_den } else { 0 }
                 open.push(HeapNode { priority: next_g + h, idx: nxt })
             }
         }
@@ -140,19 +140,22 @@ priv fn weighted_search(g: Grid, start: Pos, goal: Pos, use_heuristic: bool) -> 
 }
 
 /// Dijkstra: memakai Min-Heap untuk mencari jalur dengan total bobot (cost) terkecil.
-/// Otomatis menghindari Lumpur (5x) jika jalan memutar lebih murah.
 pub fn dijkstra(g: Grid, start: Pos, goal: Pos) -> SearchResult {
-    weighted_search(g, start, goal, false)
+    weighted_search(g, start, goal, 0, 1)
 }
 
-/// A* (A-Star): seperti Dijkstra, ditambah heuristik Manhattan agar eksplorasi langsung mengarah ke Goal.
-/// Tetap menjamin jalur termurah, tapi mengecek kotak jauh lebih sedikit.
+/// A* (A-Star): Min-Heap + heuristik Manhattan (f = g + h). Dijamin optimal berbobot.
 pub fn astar(g: Grid, start: Pos, goal: Pos) -> SearchResult {
-    weighted_search(g, start, goal, true)
+    weighted_search(g, start, goal, 1, 1)
 }
 
-/// Greedy Best-First Search: memakai Min-Heap yang HANYA menilai heuristik jarak ke Goal (mengabaikan jarak tempuh & bobot).
-/// Sangat agresif menuju Goal, tetapi TIDAK menjamin jalur terpendek atau termurah.
+/// Weighted A*: memperbesar bobot heuristik (f = g + 2.5 * h) untuk eksplorasi jauh lebih sempit & cepat.
+/// Tetap mempertimbangkan bobot Lumpur, namun mengorbankan jaminan optimal ketat demi kecepatan.
+pub fn weighted_astar(g: Grid, start: Pos, goal: Pos) -> SearchResult {
+    weighted_search(g, start, goal, 5, 2)
+}
+
+/// Greedy Best-First Search: hanya menilai heuristik jarak ke Goal (f = h).
 pub fn greedy(g: Grid, start: Pos, goal: Pos) -> SearchResult {
     let total = g.len()
     if total == 0 || !g.in_bounds(start.row, start.col) || !g.in_bounds(goal.row, goal.col) {
@@ -225,7 +228,6 @@ priv fn stitch_bidirectional_path(
 }
 
 /// Bidirectional BFS: menjelajah lapis demi lapis dari Start DAN Goal secara bersamaan.
-/// Menjamin jumlah langkah terpendek (tanpa bobot) sambil mengecek jauh lebih sedikit sel dibanding BFS biasa.
 pub fn bidirectional_bfs(g: Grid, start: Pos, goal: Pos) -> SearchResult {
     let total = g.len()
     if total == 0 || !g.in_bounds(start.row, start.col) || !g.in_bounds(goal.row, goal.col) {
@@ -270,7 +272,6 @@ pub fn bidirectional_bfs(g: Grid, start: Pos, goal: Pos) -> SearchResult {
         let rem_b = q_b.len() - head_b
 
         if rem_f <= rem_b {
-            // Ekspansi 1 lapis penuh dari sisi Start
             let level_end = q_f.len()
             while head_f < level_end {
                 let cur = q_f[head_f]
@@ -296,7 +297,6 @@ pub fn bidirectional_bfs(g: Grid, start: Pos, goal: Pos) -> SearchResult {
                 }
             }
         } else {
-            // Ekspansi 1 lapis penuh dari sisi Goal
             let level_end = q_b.len()
             while head_b < level_end {
                 let cur = q_b[head_b]
@@ -322,6 +322,294 @@ pub fn bidirectional_bfs(g: Grid, start: Pos, goal: Pos) -> SearchResult {
                 }
             }
         }
+    }
+
+    SearchResult.not_found(move visited)
+}
+
+/// Bidirectional A*: dua pencarian A* (Min-Heap + Manhattan) berjalan serempak dari Start dan Goal.
+/// Memperhitungkan bobot Lumpur secara simetris dan dijamin menemukan jalur berbobot termurah.
+pub fn bidirectional_astar(g: Grid, start: Pos, goal: Pos) -> SearchResult {
+    let total = g.len()
+    if total == 0 || !g.in_bounds(start.row, start.col) || !g.in_bounds(goal.row, goal.col) {
+        return SearchResult.not_found([])
+    }
+
+    let start_idx = g.index(start.row, start.col)
+    let goal_idx = g.index(goal.row, goal.col)
+
+    if !g.is_walkable(start_idx) || !g.is_walkable(goal_idx) {
+        return SearchResult.not_found([])
+    }
+
+    if start_idx == goal_idx {
+        return SearchResult {
+            found: true
+            visited: [start_idx]
+            path: [start_idx]
+        }
+    }
+
+    let inf = std.u64.MAX
+    let dist_f: Vec<u64> = Vec.filled(total, inf)
+    let dist_b: Vec<u64> = Vec.filled(total, inf)
+    let closed_f: Vec<bool> = Vec.filled(total, false)
+    let closed_b: Vec<bool> = Vec.filled(total, false)
+    let parent_f: Vec<u64> = Vec.filled(total, inf)
+    let parent_b: Vec<u64> = Vec.filled(total, inf)
+    let seen_vis: Vec<bool> = Vec.filled(total, false)
+    let visited: Vec<u64> = Vec.with_capacity(total)
+
+    let open_f = MinHeap.with_capacity(total)
+    let open_b = MinHeap.with_capacity(total)
+
+    dist_f[start_idx] = 0
+    dist_b[goal_idx] = 0
+    let init_h = manhattan(start, goal)
+    open_f.push(HeapNode { priority: init_h, idx: start_idx })
+    open_b.push(HeapNode { priority: init_h, idx: goal_idx })
+
+    let best_total = inf
+    let best_meet = inf
+    let expand_fwd = true
+
+    while !open_f.is_empty() && !open_b.is_empty() {
+        let top_f = open_f.data[0].priority
+        let top_b = open_b.data[0].priority
+        if best_meet != inf && (top_f >= best_total || top_b >= best_total) {
+            break
+        }
+
+        if expand_fwd {
+            let .Some(node) = open_f.pop() else { break }
+            let cur = node.idx
+            if !closed_f[cur] {
+                closed_f[cur] = true
+                if !seen_vis[cur] {
+                    seen_vis[cur] = true
+                    visited.push(cur)
+                }
+
+                if dist_b[cur] != inf {
+                    let cand = dist_f[cur] + dist_b[cur]
+                    if cand < best_total {
+                        best_total = cand
+                        best_meet = cur
+                    }
+                }
+
+                let cur_g = dist_f[cur]
+                let nbs = g.neighbors(cur)
+                for nxt in nbs {
+                    if closed_f[nxt] {
+                        continue
+                    }
+                    let ng = cur_g + g.move_cost(nxt)
+                    if ng < dist_f[nxt] {
+                        dist_f[nxt] = ng
+                        parent_f[nxt] = cur
+                        let h = manhattan(g.pos_of(nxt), goal)
+                        open_f.push(HeapNode { priority: ng + h, idx: nxt })
+                        if dist_b[nxt] != inf {
+                            let cand = ng + dist_b[nxt]
+                            if cand < best_total {
+                                best_total = cand
+                                best_meet = nxt
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            let .Some(node) = open_b.pop() else { break }
+            let cur = node.idx
+            if !closed_b[cur] {
+                closed_b[cur] = true
+                if !seen_vis[cur] {
+                    seen_vis[cur] = true
+                    visited.push(cur)
+                }
+
+                if dist_f[cur] != inf {
+                    let cand = dist_f[cur] + dist_b[cur]
+                    if cand < best_total {
+                        best_total = cand
+                        best_meet = cur
+                    }
+                }
+
+                // Arah mundur: masuk dari `nxt` ke `cur` dalam jalur maju membutuhkan biaya `move_cost(cur)`
+                let step_cost = g.move_cost(cur)
+                let cur_g = dist_b[cur]
+                let nbs = g.neighbors(cur)
+                for nxt in nbs {
+                    if closed_b[nxt] {
+                        continue
+                    }
+                    let ng = cur_g + step_cost
+                    if ng < dist_b[nxt] {
+                        dist_b[nxt] = ng
+                        parent_b[nxt] = cur
+                        let h = manhattan(g.pos_of(nxt), start)
+                        open_b.push(HeapNode { priority: ng + h, idx: nxt })
+                        if dist_f[nxt] != inf {
+                            let cand = dist_f[nxt] + ng
+                            if cand < best_total {
+                                best_total = cand
+                                best_meet = nxt
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        expand_fwd = !expand_fwd
+    }
+
+    if best_meet == inf {
+        return SearchResult.not_found(move visited)
+    }
+
+    let path = reconstruct_path(parent_f, start_idx, best_meet)
+    let cur = parent_b[best_meet]
+    while cur != inf {
+        path.push(cur)
+        if cur == goal_idx {
+            break
+        }
+        cur = parent_b[cur]
+    }
+
+    SearchResult {
+        found: true
+        visited
+        path
+    }
+}
+
+/// SPFA (Shortest Path Faster Algorithm / Queue-Accelerated Bellman-Ford):
+/// Merelaksasi sisi graf berulang kali lewat antrean hingga jarak berbobot optimal tercapai.
+pub fn spfa(g: Grid, start: Pos, goal: Pos) -> SearchResult {
+    let total = g.len()
+    if total == 0 || !g.in_bounds(start.row, start.col) || !g.in_bounds(goal.row, goal.col) {
+        return SearchResult.not_found([])
+    }
+
+    let start_idx = g.index(start.row, start.col)
+    let goal_idx = g.index(goal.row, goal.col)
+
+    if !g.is_walkable(start_idx) || !g.is_walkable(goal_idx) {
+        return SearchResult.not_found([])
+    }
+
+    let inf = std.u64.MAX
+    let dist: Vec<u64> = Vec.filled(total, inf)
+    let parent: Vec<u64> = Vec.filled(total, inf)
+    let in_queue: Vec<bool> = Vec.filled(total, false)
+    let seen_vis: Vec<bool> = Vec.filled(total, false)
+    let visited: Vec<u64> = Vec.with_capacity(total)
+    let queue: Vec<u64> = Vec.with_capacity(total * 2)
+
+    dist[start_idx] = 0
+    in_queue[start_idx] = true
+    queue.push(start_idx)
+
+    let head: u64 = 0
+    while head < queue.len() {
+        let cur = queue[head]
+        head += 1
+        in_queue[cur] = false
+
+        if !seen_vis[cur] {
+            seen_vis[cur] = true
+            visited.push(cur)
+        }
+
+        let cur_dist = dist[cur]
+        let nbs = g.neighbors(cur)
+        for nxt in nbs {
+            let ng = cur_dist + g.move_cost(nxt)
+            if ng < dist[nxt] {
+                dist[nxt] = ng
+                parent[nxt] = cur
+                if !in_queue[nxt] {
+                    in_queue[nxt] = true
+                    queue.push(nxt)
+                }
+            }
+        }
+    }
+
+    if dist[goal_idx] == inf {
+        return SearchResult.not_found(move visited)
+    }
+
+    let path = reconstruct_path(parent, start_idx, goal_idx)
+    SearchResult {
+        found: true
+        visited
+        path
+    }
+}
+
+/// Beam Search (lebar beam k = 12): pencarian heuristik hemat memori yang hanya mempertahankan
+/// 12 kandidat terdekat ke Goal di setiap lapis gelombang. Sangat terfokus, bisa buntu di labirin sulit.
+pub fn beam_search(g: Grid, start: Pos, goal: Pos) -> SearchResult {
+    let total = g.len()
+    if total == 0 || !g.in_bounds(start.row, start.col) || !g.in_bounds(goal.row, goal.col) {
+        return SearchResult.not_found([])
+    }
+
+    let start_idx = g.index(start.row, start.col)
+    let goal_idx = g.index(goal.row, goal.col)
+
+    if !g.is_walkable(start_idx) || !g.is_walkable(goal_idx) {
+        return SearchResult.not_found([])
+    }
+
+    let beam_width: u64 = 12
+    let inf = std.u64.MAX
+    let seen: Vec<bool> = Vec.filled(total, false)
+    let parent: Vec<u64> = Vec.filled(total, inf)
+    let visited: Vec<u64> = Vec.with_capacity(total)
+
+    let frontier: Vec<u64> = [start_idx]
+    seen[start_idx] = true
+
+    while !frontier.is_empty() {
+        let next_heap = MinHeap.with_capacity(frontier.len() * 4)
+
+        for cur in frontier {
+            visited.push(cur)
+            if cur == goal_idx {
+                let path = reconstruct_path(parent, start_idx, goal_idx)
+                return SearchResult {
+                    found: true
+                    visited
+                    path
+                }
+            }
+
+            let nbs = g.neighbors(cur)
+            for nxt in nbs {
+                if !seen[nxt] {
+                    seen[nxt] = true
+                    parent[nxt] = cur
+                    let h = manhattan(g.pos_of(nxt), goal)
+                    next_heap.push(HeapNode { priority: h, idx: nxt })
+                }
+            }
+        }
+
+        let next_frontier: Vec<u64> = Vec.with_capacity(beam_width)
+        let kept: u64 = 0
+        while kept < beam_width {
+            let .Some(best) = next_heap.pop() else { break }
+            next_frontier.push(best.idx)
+            kept += 1
+        }
+        frontier = next_frontier
     }
 
     SearchResult.not_found(move visited)

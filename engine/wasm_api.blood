@@ -8,6 +8,10 @@ namespace pathfinder
 ///   3 = A*
 ///   4 = Greedy Best-First
 ///   5 = Bidirectional BFS
+///   6 = Weighted A* (f = g + 2.5h)
+///   7 = Bidirectional A*
+///   8 = Beam Search (width = 12)
+///   9 = SPFA (Bellman-Ford)
 /// Menuliskan urutan sel yang dikunjungi ke `out_visited`, jalur akhir ke `out_path`,
 /// dan metrik ke `out_counts`:
 ///   out_counts[0] = jumlah sel visited
@@ -55,6 +59,10 @@ pub fn wasm_solve(
         3 => astar(grid, start, goal)
         4 => greedy(grid, start, goal)
         5 => bidirectional_bfs(grid, start, goal)
+        6 => weighted_astar(grid, start, goal)
+        7 => bidirectional_astar(grid, start, goal)
+        8 => beam_search(grid, start, goal)
+        9 => spfa(grid, start, goal)
         _ => astar(grid, start, goal)
     }
 

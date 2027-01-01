@@ -1,5 +1,5 @@
 import './style.css'
-import { AlgoId, CellType, PathfinderEngine, PresetId, type Pos } from './wasm/bridge'
+import { ALL_ALGO_ORDER, AlgoId, CellType, PathfinderEngine, PresetId, type Pos } from './wasm/bridge'
 import { Board3D } from './renderer/board3d'
 
 // Odd dimensions (35 x 19) ensure crisp symmetric walls for Recursive Backtracker mazes
@@ -9,6 +9,8 @@ const GRID_ROWS = 19
 interface AlgoSpec {
   code: string
   shortName: string
+  fullName: string
+  tag: string
   caption: string
 }
 
@@ -16,32 +18,72 @@ const ALGO_SPECS: Record<AlgoId, AlgoSpec> = {
   [AlgoId.AStar]: {
     code: '01',
     shortName: 'A*',
-    caption: '01 / MIN-HEAP + MANHATTAN HEURISTIC — OPTIMAL WEIGHTED PATH',
+    fullName: 'A* (A-STAR)',
+    tag: 'WEIGHTED OPTIMAL · MIN-HEAP + H',
+    caption: '01 / MIN-HEAP + MANHATTAN (F = G + H) — OPTIMAL WEIGHTED PATH',
+  },
+  [AlgoId.WeightedAStar]: {
+    code: '02',
+    shortName: 'W-A*',
+    fullName: 'WEIGHTED A*',
+    tag: 'FAST · F = G + 2.5H',
+    caption: '02 / INFLATED HEURISTIC (F = G + 2.5H) — LASER-FOCUSED FAST SEARCH',
+  },
+  [AlgoId.BiAStar]: {
+    code: '03',
+    shortName: 'BI-A*',
+    fullName: 'BIDIRECTIONAL A*',
+    tag: 'WEIGHTED OPTIMAL · DUAL HEAPS',
+    caption: '03 / DUAL GUIDED MIN-HEAPS — CONVERGING OPTIMAL WEIGHTED SEARCH',
   },
   [AlgoId.Dijkstra]: {
-    code: '02',
+    code: '04',
     shortName: 'DIJKSTRA',
-    caption: '02 / BINARY MIN-HEAP — UNIFORM WEIGHTED FRONTIER (AVOIDS MUD 5X)',
+    fullName: 'DIJKSTRA',
+    tag: 'WEIGHTED OPTIMAL · UNIFORM',
+    caption: '04 / BINARY MIN-HEAP (F = G) — UNIFORM WEIGHTED FRONTIER (AVOIDS MUD 5X)',
+  },
+  [AlgoId.SPFA]: {
+    code: '05',
+    shortName: 'SPFA',
+    fullName: 'SPFA (BELLMAN-FORD)',
+    tag: 'WEIGHTED OPTIMAL · RELAXATION',
+    caption: '05 / QUEUE-ACCELERATED BELLMAN-FORD — OPTIMAL EDGE RELAXATION WAVE',
   },
   [AlgoId.BiBFS]: {
-    code: '03',
+    code: '06',
     shortName: 'BI-BFS',
-    caption: '03 / DUAL-FRONTIER QUEUES — SHORTEST UNWEIGHTED HOPS, HALF THE SCAN',
+    fullName: 'BIDIRECTIONAL BFS',
+    tag: 'UNWEIGHTED OPTIMAL · DUAL QUEUE',
+    caption: '06 / DUAL LAYER-BY-LAYER QUEUES — SHORTEST HOPS, HALF THE SCAN',
   },
   [AlgoId.BFS]: {
-    code: '04',
+    code: '07',
     shortName: 'BFS',
-    caption: '04 / FIFO QUEUE — SHORTEST UNWEIGHTED HOPS (IGNORES MUD 5X)',
+    fullName: 'BREADTH-FIRST (BFS)',
+    tag: 'UNWEIGHTED OPTIMAL · FIFO QUEUE',
+    caption: '07 / FIFO QUEUE — SHORTEST UNWEIGHTED HOPS (IGNORES MUD 5X)',
   },
   [AlgoId.Greedy]: {
-    code: '05',
+    code: '08',
     shortName: 'GREEDY',
-    caption: '05 / HEURISTIC-ONLY MIN-HEAP — FAST PROBE, NON-OPTIMAL AROUND WALLS',
+    fullName: 'GREEDY BEST-FIRST',
+    tag: 'FAST · HEURISTIC ONLY',
+    caption: '08 / HEURISTIC-ONLY MIN-HEAP (F = H) — FAST PROBE, NON-OPTIMAL',
+  },
+  [AlgoId.Beam]: {
+    code: '09',
+    shortName: 'BEAM',
+    fullName: 'BEAM SEARCH (K=12)',
+    tag: 'MEMORY-CAPPED · TOP 12 WAVE',
+    caption: '09 / BOUNDED FRONTIER (K = 12) — NARROW SPOTLIGHT SEARCH, CAN DEAD-END',
   },
   [AlgoId.DFS]: {
-    code: '06',
+    code: '10',
     shortName: 'DFS',
-    caption: '06 / LIFO STACK — DEEP CORRIDOR EXPLORATION (NON-OPTIMAL PATH)',
+    fullName: 'DEPTH-FIRST (DFS)',
+    tag: 'UNINFORMED · LIFO STACK',
+    caption: '10 / LIFO STACK — DEEP CORRIDOR EXPLORATION (NON-OPTIMAL PATH)',
   },
 }
 
@@ -100,7 +142,12 @@ async function bootstrap(): Promise<void> {
   // Studio HUD elements
   const heroTitle = mustEl<HTMLHeadingElement>('heroTitle')
   const wasmBadge = mustEl<HTMLSpanElement>('wasmBadge')
-  const algoNav = mustEl<HTMLElement>('algoNav')
+  const algoPicker = mustEl<HTMLDivElement>('algoPicker')
+  const algoPrevBtn = mustEl<HTMLButtonElement>('algoPrevBtn')
+  const algoNextBtn = mustEl<HTMLButtonElement>('algoNextBtn')
+  const algoMenuBtn = mustEl<HTMLButtonElement>('algoMenuBtn')
+  const algoMenuLabel = mustEl<HTMLSpanElement>('algoMenuLabel')
+  const algoMenu = mustEl<HTMLDivElement>('algoMenu')
   const algoCaption = mustEl<HTMLParagraphElement>('algoCaption')
   const compareBtn = mustEl<HTMLButtonElement>('compareBtn')
   const chaseBtn = mustEl<HTMLButtonElement>('chaseBtn')
@@ -108,6 +155,7 @@ async function bootstrap(): Promise<void> {
   const runBtn = mustEl<HTMLButtonElement>('runBtn')
   const guideBtn = mustEl<HTMLButtonElement>('guideBtn')
 
+  // Guide modals
   const guideBackdrop = mustEl<HTMLDivElement>('guideBackdrop')
   const guideSkipBtn = mustEl<HTMLButtonElement>('guideSkipBtn')
   const guidePrevBtn = mustEl<HTMLButtonElement>('guidePrevBtn')
@@ -153,7 +201,6 @@ async function bootstrap(): Promise<void> {
   const statTime = mustEl<HTMLElement>('statTime')
   const statStatus = mustEl<HTMLSpanElement>('statStatus')
 
-  const algoTabs = Array.from(document.querySelectorAll<HTMLButtonElement>('.algo-tab'))
   const presetBtns = Array.from(document.querySelectorAll<HTMLButtonElement>('.preset-btn'))
 
   let appMode: 'landing' | 'studio' = 'landing'
@@ -178,18 +225,51 @@ async function bootstrap(): Promise<void> {
   let hunterMudDelay = 0
   let playerMoveCooldownUntil = 0
 
+  function closeAlgoMenu(): void {
+    algoMenu.hidden = true
+    algoMenuBtn.setAttribute('aria-expanded', 'false')
+  }
+
+  function buildAlgoMenu(): void {
+    algoMenu.innerHTML = ''
+    for (const id of ALL_ALGO_ORDER) {
+      const spec = ALGO_SPECS[id]
+      const btn = document.createElement('button')
+      btn.type = 'button'
+      btn.className = 'algo-opt'
+      btn.dataset.algoId = String(id)
+      btn.innerHTML = `
+        <span class="algo-opt-top"><b>${spec.code}</b> ${spec.fullName}</span>
+        <span class="algo-opt-tag">${spec.tag}</span>
+      `
+      btn.addEventListener('click', () => {
+        selectAlgorithm(id)
+        closeAlgoMenu()
+      })
+      algoMenu.appendChild(btn)
+    }
+  }
+
   function syncAlgoUI(): void {
     const spec = ALGO_SPECS[selectedAlgo]
+    algoMenuLabel.innerHTML = `<b>${spec.code}</b> ${spec.fullName}`
     if (!chaseActive) {
       algoCaption.textContent = spec.caption
     }
-    for (const tab of algoTabs) {
-      tab.classList.toggle('is-active', Number(tab.dataset.algo) === selectedAlgo)
+    const items = algoMenu.querySelectorAll<HTMLButtonElement>('.algo-opt')
+    for (const item of items) {
+      item.classList.toggle('is-active', Number(item.dataset.algoId) === selectedAlgo)
     }
     if (!isRunning) {
       runBtn.textContent = `RUN ${spec.shortName}`
       runBtn.classList.remove('is-stop')
     }
+  }
+
+  function cycleAlgorithm(delta: number): void {
+    const idx = ALL_ALGO_ORDER.indexOf(selectedAlgo)
+    const nextIdx = (idx + delta + ALL_ALGO_ORDER.length) % ALL_ALGO_ORDER.length
+    selectAlgorithm(ALL_ALGO_ORDER[nextIdx])
   }
 
   function stopAnimation(): void {
@@ -247,7 +327,6 @@ async function bootstrap(): Promise<void> {
     },
   })
 
-  // Start in ambient 3D showcase mode for the landing page
   board.setAmbientMode(true)
 
   function syncScrollParallax(): void {
@@ -258,12 +337,15 @@ async function bootstrap(): Promise<void> {
 
   window.addEventListener('scroll', syncScrollParallax, { passive: true })
 
+  // Live ambient 3D showcase alternating maps & algorithms behind the landing page
+  const AMBIENT_ALGOS: readonly AlgoId[] = [AlgoId.BiAStar, AlgoId.AStar, AlgoId.BiBFS, AlgoId.Dijkstra]
+
   function runAmbientShowcaseCycle(): void {
     if (appMode !== 'landing' || !engine) return
     stopAnimation()
 
-    // Alternate between a fresh Blood Maze and curated presets behind the landing page
     const pick = ambientCycle % 3
+    const demoAlgo = AMBIENT_ALGOS[ambientCycle % AMBIENT_ALGOS.length]
     ambientCycle += 1
 
     if (pick === 0) {
@@ -278,7 +360,7 @@ async function bootstrap(): Promise<void> {
     }
 
     const res = engine.solve(
-      AlgoId.AStar,
+      demoAlgo,
       board.cols,
       board.rows,
       board.start,
@@ -310,7 +392,7 @@ async function bootstrap(): Promise<void> {
           board.markPathStep(res.path[pi++])
         }
         if (pi >= res.path.length) {
-          ambientTimer = window.setTimeout(runAmbientShowcaseCycle, 3400)
+          ambientTimer = window.setTimeout(runAmbientShowcaseCycle, 3200)
           return
         }
         rafId = requestAnimationFrame(tick)
@@ -336,6 +418,7 @@ async function bootstrap(): Promise<void> {
   }
 
   function openGuide(step = 0): void {
+    closeAlgoMenu()
     guideStep = Math.max(0, Math.min(guidePanes.length - 1, step))
     guideDontShow.checked = localStorage.getItem(GUIDE_HIDE_KEY) === '1'
     renderGuideStep()
@@ -355,6 +438,7 @@ async function bootstrap(): Promise<void> {
 
   function enterStudio(options?: { algo?: AlgoId; autoRun?: boolean; startChase?: boolean }): void {
     stopAmbientShowcase()
+    closeAlgoMenu()
     appMode = 'studio'
     document.body.classList.remove('mode-landing')
     document.body.classList.add('mode-studio')
@@ -388,6 +472,7 @@ async function bootstrap(): Promise<void> {
     if (chaseActive) exitChaseMode()
     stopAnimation()
     closeCompare()
+    closeAlgoMenu()
     guideBackdrop.hidden = true
     chaseGuideBackdrop.hidden = true
     guideBtn.classList.remove('is-on')
@@ -480,6 +565,7 @@ async function bootstrap(): Promise<void> {
 
   function toggleCompare(): void {
     if (!engine || chaseActive) return
+    closeAlgoMenu()
     if (!comparePanel.hidden) {
       closeCompare()
       return
@@ -610,6 +696,7 @@ async function bootstrap(): Promise<void> {
     if (!engine) return
     stopAnimation()
     closeCompare()
+    closeAlgoMenu()
 
     if (chaseTimer !== null) {
       clearInterval(chaseTimer)
@@ -638,8 +725,8 @@ async function bootstrap(): Promise<void> {
     updateHunterPathDisplay()
 
     heroTitle.textContent = 'chase'
-    algoCaption.textContent = 'LIVE BLOOD A* PURSUIT — DODGE THE RED HUNTER, COLLECT AMBER NODES'
-    algoNav.hidden = true
+    algoCaption.textContent = 'LIVE A* PURSUIT — DODGE THE RED HUNTER, COLLECT AMBER NODES'
+    algoPicker.hidden = true
     toolDock.hidden = true
     chaseDock.hidden = false
     chaseOverlay.hidden = true
@@ -677,7 +764,7 @@ async function bootstrap(): Promise<void> {
     board.clearOverlay()
 
     heroTitle.textContent = 'pathfinder'
-    algoNav.hidden = false
+    algoPicker.hidden = false
     toolDock.hidden = false
     chaseDock.hidden = true
     chaseOverlay.hidden = true
@@ -726,6 +813,7 @@ async function bootstrap(): Promise<void> {
 
   function runSearch(): void {
     if (!engine || chaseActive || appMode !== 'studio') return
+    closeAlgoMenu()
     if (isRunning) {
       stopAnimation()
       statStatus.textContent = 'PAUSED'
@@ -819,6 +907,7 @@ async function bootstrap(): Promise<void> {
     if (!comparePanel.hidden) refreshCompareTable()
   }
 
+  buildAlgoMenu()
   syncAlgoUI()
 
   // Load Blood WebAssembly engine
@@ -837,7 +926,6 @@ async function bootstrap(): Promise<void> {
     chaseBtn.disabled = false
     mazeBtn.disabled = false
 
-    // Honor direct hash deep links (#studio or #chase)
     if (window.location.hash === '#studio') {
       enterStudio()
     } else if (window.location.hash === '#chase') {
@@ -846,8 +934,8 @@ async function bootstrap(): Promise<void> {
       runAmbientShowcaseCycle()
     }
   } catch (err) {
-    wasmBadge.textContent = 'WASM LOAD FAILED'
-    landWasmBadge.textContent = 'WASM LOAD FAILED'
+    wasmBadge.textContent = 'ENGINE LOAD FAILED'
+    landWasmBadge.textContent = 'ENGINE LOAD FAILED'
     statStatus.textContent = err instanceof Error ? err.message.toUpperCase() : 'WASM ERROR'
     return
   }
@@ -870,12 +958,20 @@ async function bootstrap(): Promise<void> {
     })
   }
 
-  // Studio controls wiring
-  for (const tab of algoTabs) {
-    tab.addEventListener('click', () => {
-      selectAlgorithm(Number(tab.dataset.algo) as AlgoId)
-    })
-  }
+  // Algorithm picker wiring
+  algoMenuBtn.addEventListener('click', (e) => {
+    e.stopPropagation()
+    const nextOpen = algoMenu.hidden
+    algoMenu.hidden = !nextOpen
+    algoMenuBtn.setAttribute('aria-expanded', String(nextOpen))
+  })
+  algoPrevBtn.addEventListener('click', () => cycleAlgorithm(-1))
+  algoNextBtn.addEventListener('click', () => cycleAlgorithm(1))
+  document.addEventListener('click', (e) => {
+    if (!algoMenu.hidden && !algoPicker.contains(e.target as Node)) {
+      closeAlgoMenu()
+    }
+  })
 
   for (const btn of presetBtns) {
     btn.addEventListener('click', () => {
@@ -883,6 +979,7 @@ async function bootstrap(): Promise<void> {
     })
   }
 
+  // Guide modal wiring
   guideBtn.addEventListener('click', () => {
     if (chaseActive) {
       if (chaseGuideBackdrop.hidden) openChaseGuide()
@@ -957,12 +1054,16 @@ async function bootstrap(): Promise<void> {
     if (!comparePanel.hidden) refreshCompareTable()
   })
 
-  // Keyboard shortcuts (active inside Studio mode)
+  // Keyboard shortcuts
   window.addEventListener('keydown', (e) => {
     if (appMode !== 'studio') return
     if (e.target instanceof HTMLInputElement) return
 
     if (e.key === 'Escape') {
+      if (!algoMenu.hidden) {
+        closeAlgoMenu()
+        return
+      }
       if (!chaseGuideBackdrop.hidden) {
         dismissChaseGuide()
         return
@@ -1046,18 +1147,14 @@ async function bootstrap(): Promise<void> {
       resetStats()
     } else if (e.key === '?') {
       openGuide(0)
-    } else if (e.key === '1') {
-      selectAlgorithm(AlgoId.AStar)
-    } else if (e.key === '2') {
-      selectAlgorithm(AlgoId.Dijkstra)
-    } else if (e.key === '3') {
-      selectAlgorithm(AlgoId.BiBFS)
-    } else if (e.key === '4') {
-      selectAlgorithm(AlgoId.BFS)
-    } else if (e.key === '5') {
-      selectAlgorithm(AlgoId.Greedy)
-    } else if (e.key === '6') {
-      selectAlgorithm(AlgoId.DFS)
+    } else if (e.key === '[') {
+      cycleAlgorithm(-1)
+    } else if (e.key === ']') {
+      cycleAlgorithm(1)
+    } else if (e.key >= '1' && e.key <= '9') {
+      selectAlgorithm(ALL_ALGO_ORDER[Number(e.key) - 1])
+    } else if (e.key === '0') {
+      selectAlgorithm(ALL_ALGO_ORDER[9])
     }
   })
 }

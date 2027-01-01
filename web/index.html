@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>pathfinder — blood wasm 3d</title>
-  <meta name="description" content="Six pathfinding algorithms compiled from Blood to 28 KB WebAssembly, rendered live on a 3D architectural stage." />
+  <title>pathfinder — 3D Pathfinding Algorithm Visualizer</title>
+  <meta name="description" content="Interactive 3D visualizer and benchmark for 10 graph pathfinding algorithms, powered by a Blood WebAssembly engine." />
   <meta name="theme-color" content="#1B1A18" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -14,24 +14,24 @@
   />
 </head>
 <body class="mode-landing">
-  <!-- Full-bleed 3D WebGL architectural stage (runs live behind Landing AND interactively in Studio) -->
-  <canvas id="gl" aria-label="Interactive 3D pathfinding grid powered by Blood WebAssembly."></canvas>
+  <!-- Full-bleed 3D WebGL architectural stage -->
+  <canvas id="gl" aria-label="Interactive 3D pathfinding algorithm visualizer."></canvas>
 
   <!-- ====================================================================== -->
-  <!-- LANDING PAGE (Editorial Swiss / skarvo Showcase)                       -->
+  <!-- LANDING PAGE                                                           -->
   <!-- ====================================================================== -->
   <div id="landing" class="landing">
     <header class="land-header">
       <a href="#intro" class="brand">
         <span>PATHFINDER</span>
         <span class="slash">/</span>
-        <span id="landWasmBadge" class="muted">LOADING BLOOD WASM...</span>
+        <span id="landWasmBadge" class="muted">LOADING ENGINE...</span>
       </a>
 
       <nav class="land-nav" aria-label="Landing sections">
         <a href="#intro">INTRO</a>
         <a href="#algorithms">ALGORITHMS</a>
-        <a href="#architecture">ARCHITECTURE</a>
+        <a href="#architecture">UNDER THE HOOD</a>
         <a href="https://github.com/wheeznt/pathfinder" target="_blank" rel="noreferrer">GITHUB ↗</a>
         <button id="landLaunchTopBtn" type="button" class="hud-cta">LAUNCH STUDIO</button>
       </nav>
@@ -46,8 +46,8 @@
       <div class="hero-bottom">
         <div class="hero-copy-block">
           <p class="hero-copy">
-            Six search algorithms compiled from Blood to 28 KB WebAssembly.<br />
-            Step onto the 3D stage and watch them think.
+            Ten pathfinding algorithms. One interactive 3D grid.<br />
+            Draw walls, drop weighted terrain, and watch how each search strategy finds its way.
           </p>
           <div class="hero-actions">
             <button id="landLaunchBtn" type="button" class="hud-cta hud-cta-lg">LAUNCH 3D STUDIO</button>
@@ -57,93 +57,121 @@
       </div>
 
       <div class="hero-meta">
-        <span>(01) LIVE 3D BLOOD WASM STAGE</span>
+        <span>(01) LIVE 3D PATHFINDING STAGE</span>
         <span class="muted">SCROLL TO EXPLORE ↓</span>
-        <span class="muted">BLOOD V0.0.30 · THREE.JS</span>
+        <span class="muted">10 ALGORITHMS · ENGINE: BLOOD WASM</span>
       </div>
     </section>
 
     <!-- 02 / ALGORITHMS INDEX -->
     <section id="algorithms" class="land-section land-dark-veil">
       <div class="land-inner">
-        <p class="sec-kicker">(02) / SIX SEARCH ALGORITHMS IN BLOOD</p>
-        <h2 class="sec-title">Six minds.<br />One grid.</h2>
+        <p class="sec-kicker">(02) / ALGORITHM CATALOGUE</p>
+        <h2 class="sec-title">Ten algorithms.<br />Ten ways to search.</h2>
 
         <div class="algo-index">
           <div class="algo-row">
             <span class="ar-code">01</span>
             <span class="ar-name">A* (A-Star)</span>
-            <span class="ar-struct">BINARY MIN-HEAP + MANHATTAN</span>
+            <span class="ar-struct">MIN-HEAP · F = G + H</span>
             <span class="ar-opt amber">WEIGHTED OPTIMAL</span>
-            <button type="button" class="ar-try" data-try-algo="3">TRY IN 3D →</button>
+            <button type="button" class="ar-try" data-try-algo="3">VISUALIZE →</button>
           </div>
           <div class="algo-row">
             <span class="ar-code">02</span>
-            <span class="ar-name">Dijkstra</span>
-            <span class="ar-struct">BINARY MIN-HEAP</span>
-            <span class="ar-opt amber">WEIGHTED OPTIMAL</span>
-            <button type="button" class="ar-try" data-try-algo="2">TRY IN 3D →</button>
+            <span class="ar-name">Weighted A*</span>
+            <span class="ar-struct">MIN-HEAP · F = G + 2.5H</span>
+            <span class="ar-opt">FAST · NEAR-OPTIMAL</span>
+            <button type="button" class="ar-try" data-try-algo="6">VISUALIZE →</button>
           </div>
           <div class="algo-row">
             <span class="ar-code">03</span>
-            <span class="ar-name">Bidirectional BFS</span>
-            <span class="ar-struct">DUAL LAYER-BY-LAYER QUEUES</span>
-            <span class="ar-opt">UNWEIGHTED OPTIMAL</span>
-            <button type="button" class="ar-try" data-try-algo="5">TRY IN 3D →</button>
+            <span class="ar-name">Bidirectional A*</span>
+            <span class="ar-struct">DUAL GUIDED MIN-HEAPS</span>
+            <span class="ar-opt amber">WEIGHTED OPTIMAL</span>
+            <button type="button" class="ar-try" data-try-algo="7">VISUALIZE →</button>
           </div>
           <div class="algo-row">
             <span class="ar-code">04</span>
-            <span class="ar-name">Breadth-First (BFS)</span>
-            <span class="ar-struct">FIFO RING QUEUE</span>
-            <span class="ar-opt">UNWEIGHTED OPTIMAL</span>
-            <button type="button" class="ar-try" data-try-algo="0">TRY IN 3D →</button>
+            <span class="ar-name">Dijkstra</span>
+            <span class="ar-struct">BINARY MIN-HEAP · F = G</span>
+            <span class="ar-opt amber">WEIGHTED OPTIMAL</span>
+            <button type="button" class="ar-try" data-try-algo="2">VISUALIZE →</button>
           </div>
           <div class="algo-row">
             <span class="ar-code">05</span>
-            <span class="ar-name">Greedy Best-First</span>
-            <span class="ar-struct">HEURISTIC-ONLY MIN-HEAP</span>
-            <span class="ar-opt muted">FAST · NON-OPTIMAL</span>
-            <button type="button" class="ar-try" data-try-algo="4">TRY IN 3D →</button>
+            <span class="ar-name">SPFA (Bellman-Ford)</span>
+            <span class="ar-struct">QUEUE EDGE RELAXATION</span>
+            <span class="ar-opt amber">WEIGHTED OPTIMAL</span>
+            <button type="button" class="ar-try" data-try-algo="9">VISUALIZE →</button>
           </div>
           <div class="algo-row">
             <span class="ar-code">06</span>
+            <span class="ar-name">Bidirectional BFS</span>
+            <span class="ar-struct">DUAL LAYER QUEUES</span>
+            <span class="ar-opt">UNWEIGHTED OPTIMAL</span>
+            <button type="button" class="ar-try" data-try-algo="5">VISUALIZE →</button>
+          </div>
+          <div class="algo-row">
+            <span class="ar-code">07</span>
+            <span class="ar-name">Breadth-First (BFS)</span>
+            <span class="ar-struct">FIFO QUEUE</span>
+            <span class="ar-opt">UNWEIGHTED OPTIMAL</span>
+            <button type="button" class="ar-try" data-try-algo="0">VISUALIZE →</button>
+          </div>
+          <div class="algo-row">
+            <span class="ar-code">08</span>
+            <span class="ar-name">Greedy Best-First</span>
+            <span class="ar-struct">HEURISTIC-ONLY MIN-HEAP</span>
+            <span class="ar-opt muted">FAST · NON-OPTIMAL</span>
+            <button type="button" class="ar-try" data-try-algo="4">VISUALIZE →</button>
+          </div>
+          <div class="algo-row">
+            <span class="ar-code">09</span>
+            <span class="ar-name">Beam Search</span>
+            <span class="ar-struct">BOUNDED FRONTIER (K = 12)</span>
+            <span class="ar-opt muted">MEMORY-CAPPED</span>
+            <button type="button" class="ar-try" data-try-algo="8">VISUALIZE →</button>
+          </div>
+          <div class="algo-row">
+            <span class="ar-code">10</span>
             <span class="ar-name">Depth-First (DFS)</span>
             <span class="ar-struct">LIFO STACK</span>
             <span class="ar-opt muted">CORRIDOR PROBE</span>
-            <button type="button" class="ar-try" data-try-algo="1">TRY IN 3D →</button>
+            <button type="button" class="ar-try" data-try-algo="1">VISUALIZE →</button>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- 03 / ARCHITECTURE & NUMBERS (Warm Paper Contrast Band, skarvo-style) -->
+    <!-- 03 / UNDER THE HOOD (Warm Paper Contrast Band) -->
     <section id="architecture" class="land-section land-paper">
       <div class="land-inner">
-        <p class="sec-kicker">(03) / ARCHITECTURE &amp; ENGINE</p>
-        <h2 class="sec-title">Zero runtime bloat.<br />Pure Blood → WASM.</h2>
+        <p class="sec-kicker">(03) / VISUALIZATION &amp; ENGINE</p>
+        <h2 class="sec-title">Visualized in 3D.<br />Powered by Blood.</h2>
         <hr class="paper-rule" />
 
         <div class="metrics-grid">
           <div class="metric-item">
-            <div class="metric-val" id="landMetricSize">27.6 KB</div>
-            <div class="metric-label">STANDALONE .WASM BINARY · ZERO EXTERNAL IMPORTS</div>
+            <div class="metric-val">10 ALGOS</div>
+            <div class="metric-label">WEIGHTED, UNWEIGHTED, BIDIRECTIONAL &amp; BOUNDED SEARCH</div>
           </div>
           <div class="metric-item">
             <div class="metric-val">&lt; 0.1 MS</div>
-            <div class="metric-label">665-CELL A* COMPUTE TIME INSIDE THE BROWSER</div>
+            <div class="metric-label">AVERAGE 665-CELL SEARCH TIME IN WEBASSEMBLY</div>
           </div>
           <div class="metric-item">
-            <div class="metric-val">14 / 14</div>
-            <div class="metric-label">BLOOD VM UNIT TESTS PASSING · 0 LINT FINDINGS</div>
+            <div class="metric-val">16 / 16</div>
+            <div class="metric-label">AUTOMATED ENGINE UNIT TESTS PASSING · 0 LINT FINDINGS</div>
           </div>
           <div class="metric-item">
-            <div class="metric-val">1 DRAW</div>
-            <div class="metric-label">THREE.JS INSTANCEDMESH · 60 FPS ARCHITECTURAL STAGE</div>
+            <div class="metric-val" id="landMetricSize">34 KB</div>
+            <div class="metric-label">STANDALONE BLOOD → WASM BINARY · ZERO IMPORTS</div>
           </div>
         </div>
 
         <div class="pipeline-strip">
-          <span>ENGINE/*.BLOOD</span>
+          <span>10 ALGORITHMS (BLOOD)</span>
           <span class="pipe-arrow">──▶</span>
           <span>LLVM WASM-LD</span>
           <span class="pipe-arrow">──▶</span>
@@ -156,16 +184,16 @@
 
         <div class="arch-pillars">
           <div>
-            <h3>MEMORY SAFETY WITHOUT GC</h3>
-            <p>All data structures—flat 1D grids, binary Min-Heap, dual queues, and seeded xorshift64 maze carver—are written from scratch in Blood with compile-time ownership checks.</p>
+            <h3>SEE EVERY SEARCH STRATEGY</h3>
+            <p>Watch how informed heuristics (A*, Weighted A*, Bi-A*, Greedy), uniform weighted waves (Dijkstra, SPFA), dual-frontier queues (Bi-BFS), memory-capped beams, and raw stacks (DFS) behave on identical obstacles and Mud 5× terrain.</p>
           </div>
           <div>
-            <h3>BENCHMARK ALL SIX AT ONCE</h3>
-            <p>Trigger Compare Mode on any custom drawing or preset map (Swamp, Spiral, Chokepoint Rooms) to inspect visited nodes, step count, weighted Mud 5× cost, and microsecond timing.</p>
+            <h3>COMPARE &amp; PLAY IN 3D</h3>
+            <p>Run all ten algorithms simultaneously in Compare Mode to inspect visited counts, step length, weighted cost, and microsecond timing—or jump into 3D Chase Mode and try to outrun a live A* pursuer.</p>
           </div>
           <div>
-            <h3>REAL-TIME 3D A* CHASE ARENA</h3>
-            <p>Switch into Play Mode to navigate the 3D board with WASD while dodging a Hunter AI whose pursuit path recalculates inside Blood WebAssembly on every single move.</p>
+            <h3>BLOOD + WEBASSEMBLY ENGINE</h3>
+            <p>Every graph structure—flat 1D grids, binary Min-Heap, queues, maze carver, and map presets—is written from scratch in the Blood programming language and compiled to standalone WebAssembly driving a 60 FPS Three.js board.</p>
           </div>
         </div>
       </div>
@@ -174,7 +202,7 @@
     <!-- 04 / CLOSING CTA -->
     <section id="launch" class="land-section land-close">
       <div class="land-inner">
-        <p class="sec-kicker">(04) / STEP ONTO THE BOARD</p>
+        <p class="sec-kicker">(04) / STEP ONTO THE GRID</p>
         <h2 class="close-title">Clear grid ahead.</h2>
         <div class="hero-actions">
           <button id="landLaunchBottomBtn" type="button" class="hud-cta hud-cta-lg">OPEN 3D STUDIO</button>
@@ -190,7 +218,7 @@
         </div>
 
         <footer class="land-footer">
-          <span>PATHFINDER — BUILT WITH BLOOD V0.0.30, WEBASSEMBLY, TYPESCRIPT &amp; THREE.JS</span>
+          <span>PATHFINDER — 3D ALGORITHM VISUALIZER · ENGINE BUILT WITH BLOOD &amp; WEBASSEMBLY</span>
           <span class="muted">OPEN SOURCE · WHEEZNT</span>
         </footer>
       </div>
@@ -198,7 +226,7 @@
   </div>
 
   <!-- ====================================================================== -->
-  <!-- INTERACTIVE 3D STUDIO HUD (Visualizer + Benchmark + Chase Mode)        -->
+  <!-- INTERACTIVE 3D STUDIO HUD (Visualizer + 10-Algo Compare + Chase Mode)  -->
   <!-- ====================================================================== -->
   <div id="studioHud" class="studio-hud" hidden>
     <!-- Quiet editorial hero stamp -->
@@ -212,21 +240,24 @@
       <div class="brand">
         <button id="backHomeBtn" type="button" class="home-link" title="Back to Landing Page">← PATHFINDER</button>
         <span class="slash">/</span>
-        <span id="wasmBadge" class="muted">LOADING BLOOD WASM...</span>
+        <span id="wasmBadge" class="muted">LOADING ENGINE...</span>
       </div>
 
-      <nav id="algoNav" class="algo-nav" aria-label="Algorithms">
-        <button type="button" class="algo-tab is-active" data-algo="3"><b>01</b> A*</button>
-        <button type="button" class="algo-tab" data-algo="2"><b>02</b> DIJKSTRA</button>
-        <button type="button" class="algo-tab" data-algo="5"><b>03</b> BI-BFS</button>
-        <button type="button" class="algo-tab" data-algo="0"><b>04</b> BFS</button>
-        <button type="button" class="algo-tab" data-algo="4"><b>05</b> GREEDY</button>
-        <button type="button" class="algo-tab" data-algo="1"><b>06</b> DFS</button>
-      </nav>
+      <!-- Compact 10-Algorithm Selector -->
+      <div id="algoPicker" class="algo-picker">
+        <button id="algoPrevBtn" type="button" class="picker-arrow" title="Previous algorithm ([)">‹</button>
+        <button id="algoMenuBtn" type="button" class="picker-trigger" aria-expanded="false" aria-haspopup="listbox">
+          <span id="algoMenuLabel"><b>01</b> A* (A-STAR)</span>
+          <span class="picker-caret">▾</span>
+        </button>
+        <button id="algoNextBtn" type="button" class="picker-arrow" title="Next algorithm (])">›</button>
+
+        <div id="algoMenu" class="algo-menu" hidden role="listbox" aria-label="Choose pathfinding algorithm"></div>
+      </div>
 
       <div class="top-actions">
         <button id="guideBtn" type="button" class="hud-link" title="Open Studio Guide (?)">GUIDE</button>
-        <button id="compareBtn" type="button" class="hud-link" disabled title="Benchmark all 6 Blood algorithms (B)">COMPARE</button>
+        <button id="compareBtn" type="button" class="hud-link" disabled title="Benchmark all 10 algorithms (B)">COMPARE</button>
         <button id="chaseBtn" type="button" class="hud-link" disabled title="Play 3D A* Chase Mode (G)">PLAY</button>
         <button id="viewBtn" type="button" class="hud-link" title="Switch 3D/2D camera (V)">ISO 3D</button>
         <button id="runBtn" type="button" class="hud-cta" disabled title="Run algorithm (Space)">RUN A*</button>
@@ -262,7 +293,7 @@
               </div>
               <div class="guide-item">
                 <span class="gi-tag"><i style="background:#6D421F"></i>MUD 5X</span>
-                <p><strong>Weighted Mud (5×):</strong> Walkable terrain with a movement cost of <strong>5 per tile</strong> (normal floor = 1). Ideal for testing which algorithms smartly route around heavy terrain.</p>
+                <p><strong>Weighted Mud (5×):</strong> Walkable terrain with a movement cost of <strong>5 per tile</strong> (normal floor = 1). Ideal for seeing which algorithms smartly route around heavy terrain.</p>
               </div>
               <div class="guide-item">
                 <span class="gi-tag">3D CAMERA</span>
@@ -271,34 +302,50 @@
             </div>
           </div>
 
-          <!-- Step 2: 6 Algorithms -->
+          <!-- Step 2: 10 Algorithms -->
           <div class="guide-step" data-step-pane="1" hidden>
-            <p class="guide-kicker">STEP 02 / 04 — SIX BLOOD WASM ALGORITHMS</p>
-            <h2 class="guide-title">Choose how it thinks.</h2>
+            <p class="guide-kicker">STEP 02 / 04 — TEN PATHFINDING ALGORITHMS</p>
+            <h2 class="guide-title">Choose how it searches.</h2>
             <div class="guide-grid-2">
               <div class="guide-card">
                 <span class="gc-head"><b class="amber">01</b> A* (A-STAR)</span>
-                <p>Binary Min-Heap + Manhattan heuristic. Guarantees the <strong>lowest-cost path</strong> (avoids Mud 5×) while scanning the fewest tiles.</p>
+                <p>Min-Heap + Manhattan (<em>g + h</em>). Guarantees the <strong>lowest-cost path</strong> while scanning far fewer tiles than Dijkstra.</p>
               </div>
               <div class="guide-card">
-                <span class="gc-head"><b class="amber">02</b> DIJKSTRA</span>
-                <p>Binary Min-Heap without heuristic. Expands uniformly in all directions and guarantees the <strong>lowest-cost weighted path</strong>.</p>
+                <span class="gc-head"><b class="amber">02</b> WEIGHTED A*</span>
+                <p>Inflated heuristic (<em>g + 2.5h</em>). Much narrower, faster search toward Goal—trades strict optimality for speed.</p>
               </div>
               <div class="guide-card">
-                <span class="gc-head"><b class="amber">03</b> BI-BFS</span>
-                <p>Two BFS frontiers expand simultaneously from Start and Goal until they meet. Guarantees <strong>fewest hops</strong> with half the scan of BFS.</p>
+                <span class="gc-head"><b class="amber">03</b> BI-A*</span>
+                <p>Two A* searches converging from Start and Goal simultaneously. Guarantees <strong>lowest weighted cost</strong>.</p>
               </div>
               <div class="guide-card">
-                <span class="gc-head"><b class="amber">04</b> BFS</span>
-                <p>FIFO Queue expanding layer by layer. Guarantees fewest steps, but <strong>ignores</strong> Mud 5× terrain weights.</p>
+                <span class="gc-head"><b class="amber">04</b> DIJKSTRA</span>
+                <p>Uniform weighted Min-Heap (<em>g</em>). Expands evenly in all directions and guarantees the <strong>lowest-cost path</strong>.</p>
               </div>
               <div class="guide-card">
-                <span class="gc-head"><b class="amber">05</b> GREEDY</span>
-                <p>Follows the heuristic straight toward Goal. Very fast, but easily fooled by walls or mud (<strong>not guaranteed optimal</strong>).</p>
+                <span class="gc-head"><b class="amber">05</b> SPFA (BELLMAN-FORD)</span>
+                <p>Queue-accelerated Bellman-Ford edge relaxation. Re-relaxes tiles around Mud 5× to guarantee <strong>optimal weighted cost</strong>.</p>
               </div>
               <div class="guide-card">
-                <span class="gc-head"><b class="amber">06</b> DFS</span>
-                <p>LIFO Stack diving deep down a single corridor before backtracking. Produces winding, <strong>non-optimal</strong> routes.</p>
+                <span class="gc-head"><b class="amber">06</b> BI-BFS</span>
+                <p>Dual layer-by-layer BFS queues meeting in the middle. Guarantees <strong>fewest unweighted hops</strong> with half the scan.</p>
+              </div>
+              <div class="guide-card">
+                <span class="gc-head"><b class="amber">07</b> BFS</span>
+                <p>Classic FIFO Queue expanding evenly. Guarantees fewest steps, but <strong>ignores</strong> Mud 5× terrain weights.</p>
+              </div>
+              <div class="guide-card">
+                <span class="gc-head"><b class="amber">08</b> GREEDY</span>
+                <p>Heuristic-only Min-Heap (<em>h</em>). Races straight toward Goal, but easily fooled by walls or mud (non-optimal).</p>
+              </div>
+              <div class="guide-card">
+                <span class="gc-head"><b class="amber">09</b> BEAM SEARCH</span>
+                <p>Memory-capped frontier keeping only the <strong>top 12</strong> closest tiles per wave—fast spotlight, can dead-end in mazes.</p>
+              </div>
+              <div class="guide-card">
+                <span class="gc-head"><b class="amber">10</b> DFS</span>
+                <p>Classic LIFO Stack diving deep down one corridor before backtracking. Produces winding, non-optimal paths.</p>
               </div>
             </div>
           </div>
@@ -310,11 +357,11 @@
             <div class="guide-list">
               <div class="guide-item">
                 <span class="gi-tag">SWAMP</span>
-                <p><strong>Weighted Swamp:</strong> A large Mud 5× basin in the center—highlights how A* &amp; Dijkstra detour around mud while BFS &amp; Greedy cut straight through.</p>
+                <p><strong>Weighted Swamp:</strong> A large Mud 5× basin in the center—highlights how A*, Bi-A*, Dijkstra &amp; SPFA detour around mud while BFS &amp; Greedy cut straight through.</p>
               </div>
               <div class="guide-item">
                 <span class="gi-tag">SPIRAL</span>
-                <p><strong>Architectural Spiral:</strong> Nested concentric corridors built to test long-range traversal and Bidirectional BFS efficiency.</p>
+                <p><strong>Architectural Spiral:</strong> Nested concentric corridors built to test long-range traversal and bidirectional search efficiency.</p>
               </div>
               <div class="guide-item">
                 <span class="gi-tag">ROOMS</span>
@@ -322,7 +369,7 @@
               </div>
               <div class="guide-item">
                 <span class="gi-tag amber">MAZE</span>
-                <p><strong>Random Maze:</strong> Carves a fresh solvable labyrinth on demand inside the Blood WebAssembly engine.</p>
+                <p><strong>Random Maze:</strong> Carves a fresh solvable labyrinth on demand inside the WebAssembly engine.</p>
               </div>
               <div class="guide-item">
                 <span class="gi-tag">CLEAR / RESET</span>
@@ -338,15 +385,15 @@
             <div class="guide-list">
               <div class="guide-item">
                 <span class="gi-tag amber">COMPARE</span>
-                <p>Runs <strong>all 6 Blood WASM algorithms simultaneously</strong> on the current board and opens a live comparison table of <strong>Visited · Steps · Cost · Compute Time (µs)</strong>. Click any row to play it on the 3D board.</p>
+                <p>Runs <strong>all 10 algorithms simultaneously</strong> on the current board and opens a live comparison table of <strong>Visited · Steps · Cost · Compute Time (µs)</strong>. Click any row to visualize it on the 3D board.</p>
               </div>
               <div class="guide-item">
                 <span class="gi-tag" style="color:#F0544F">PLAY</span>
-                <p><strong>3D Chase Mode:</strong> Move the green beacon with <strong>WASD / Arrow keys</strong> to collect amber targets while escaping the red Hunter AI—recalculating its pursuit path in real time with <strong>Blood A*</strong>.</p>
+                <p><strong>3D Chase Mode:</strong> Move the green beacon with <strong>WASD / Arrow keys</strong> to collect amber targets while escaping the red Hunter AI—recalculating its pursuit path in real time with <strong>A*</strong>.</p>
               </div>
               <div class="guide-item">
                 <span class="gi-tag">SHORTCUTS</span>
-                <p><strong>Space</strong> Run/Stop · <strong>1–6</strong> Switch algorithm · <strong>M</strong> Maze · <strong>B</strong> Compare · <strong>G</strong> Play Chase · <strong>V</strong> 3D/2D · <strong>C</strong> Clear · <strong>?</strong> Reopen Guide.</p>
+                <p><strong>Space</strong> Run/Stop · <strong>1–9, 0</strong> or <strong>[ / ]</strong> Switch algorithm · <strong>M</strong> Maze · <strong>B</strong> Compare · <strong>G</strong> Play Chase · <strong>V</strong> 3D/2D · <strong>C</strong> Clear · <strong>?</strong> Reopen Guide.</p>
               </div>
             </div>
           </div>
@@ -371,21 +418,23 @@
     <!-- Benchmark Compare Overlay Panel -->
     <section id="comparePanel" class="compare-panel" hidden aria-label="Algorithm benchmark comparison">
       <div class="panel-head">
-        <span>BENCHMARK · 6 BLOOD WASM ALGORITHMS</span>
+        <span>BENCHMARK · ALL 10 ALGORITHMS</span>
         <button id="compareCloseBtn" type="button" class="panel-close">CLOSE [ESC]</button>
       </div>
-      <table class="bench-table">
-        <thead>
-          <tr>
-            <th>ALGO</th>
-            <th>VISITED</th>
-            <th>STEPS</th>
-            <th>COST</th>
-            <th>WASM</th>
-          </tr>
-        </thead>
-        <tbody id="compareBody"></tbody>
-      </table>
+      <div class="bench-scroll">
+        <table class="bench-table">
+          <thead>
+            <tr>
+              <th>ALGO</th>
+              <th>VISITED</th>
+              <th>STEPS</th>
+              <th>COST</th>
+              <th>TIME</th>
+            </tr>
+          </thead>
+          <tbody id="compareBody"></tbody>
+        </table>
+      </div>
       <p class="panel-foot">CLICK ANY ROW TO VISUALIZE ON THE 3D BOARD · AMBER = OPTIMAL COST</p>
     </section>
 
@@ -393,7 +442,7 @@
     <div id="chaseGuideBackdrop" class="guide-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="chaseGuideTitle">
       <section class="guide-modal">
         <div class="guide-head">
-          <span>CHASE ARENA BRIEFING · BLOOD A* PURSUIT</span>
+          <span>CHASE ARENA BRIEFING · LIVE A* PURSUIT</span>
           <button id="chaseGuideSkipBtn" type="button" class="panel-close">EXIT [ESC]</button>
         </div>
 
@@ -407,7 +456,7 @@
             </div>
             <div class="guide-item">
               <span class="gi-tag"><i style="background:#F0544F"></i>HUNTER (RED)</span>
-              <p>The <strong>red beacon</strong> is an AI hunter running <strong>Blood WebAssembly A*</strong>. After every move, it recalculates the shortest optimal path straight toward you (shown by the crimson pursuit beam). Stay out of its reach.</p>
+              <p>The <strong>red beacon</strong> is an AI hunter running the <strong>A* algorithm</strong> (via Blood WASM). After every move, it recalculates the shortest optimal path straight toward you (shown by the crimson pursuit beam). Stay out of its reach.</p>
             </div>
             <div class="guide-item">
               <span class="gi-tag"><i style="background:#FFBA19"></i>TARGET (AMBER)</span>
@@ -437,7 +486,7 @@
 
     <!-- Chase Mode Caught / Game Over Overlay -->
     <section id="chaseOverlay" class="chase-overlay" hidden role="dialog" aria-label="Chase game over">
-      <p class="overlay-kicker">BLOOD A* HUNTER INTERCEPTED</p>
+      <p class="overlay-kicker">A* HUNTER INTERCEPTED</p>
       <h2 class="overlay-title">caught.</h2>
       <div class="overlay-stats">
         <span>SCORE <strong id="finalScore">00</strong></span>
@@ -450,7 +499,7 @@
       </div>
     </section>
 
-    <!-- Minimal Floating Bottom-Left Tool Dock (Visualizer Mode) -->
+    <!-- Minimal Floating Bottom-Left Tool Dock -->
     <aside id="toolDock" class="tool-dock" aria-label="Drawing and map tools">
       <div class="dock-group" role="group" aria-label="Terrain brush">
         <button id="brushWallBtn" type="button" class="dock-btn is-active">WALL</button>
@@ -463,7 +512,7 @@
         <button type="button" class="dock-btn preset-btn" data-preset="0" title="Weighted Swamp preset">SWAMP</button>
         <button type="button" class="dock-btn preset-btn" data-preset="1" title="Spiral Corridor preset">SPIRAL</button>
         <button type="button" class="dock-btn preset-btn" data-preset="2" title="Chokepoint Rooms preset">ROOMS</button>
-        <button id="mazeBtn" type="button" class="dock-btn dock-accent" disabled title="Generate Blood Maze (M)">MAZE</button>
+        <button id="mazeBtn" type="button" class="dock-btn dock-accent" disabled title="Generate Random Maze (M)">MAZE</button>
       </div>
 
       <span class="dock-sep" aria-hidden="true"></span>
@@ -511,7 +560,7 @@
       <div class="status-center">
         <span id="statStatus">READY</span>
         <span class="dot">·</span>
-        <span>WASM <strong id="statTime" class="amber">—</strong></span>
+        <span>TIME <strong id="statTime" class="amber">—</strong></span>
       </div>
 
       <div class="legend" aria-label="Legend">

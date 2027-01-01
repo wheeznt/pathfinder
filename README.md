@@ -1,57 +1,36 @@
-# Pathfinder — Blood WebAssembly 3D Visualizer & Chase Arena
+# Pathfinder — 3D Pathfinding Algorithm Visualizer
 
-An interactive **3D Pathfinding Visualizer, Benchmark Suite, and Real-Time A\* Chase Mini-Game** whose entire algorithmic engine is written in **[Blood](https://github.com/anomalyco/blood)** (`v0.0.30`), compiled to a standalone **~28 KB WebAssembly** module, and rendered on an editorial 3D architectural stage with **Three.js + TypeScript**.
+An interactive **3D Pathfinding Algorithm Visualizer, Benchmark Suite, and A\* Chase Arena** that demonstrates how **10 classic graph search algorithms** explore grids, handle walls & weighted terrain, and discover paths—powered under the hood by **[Blood](https://github.com/anomalyco/blood)** (`v0.0.30`) compiled to standalone **WebAssembly** and rendered with **Three.js + TypeScript**.
 
-> **Live Demo:** `https://wheeznt.github.io/pathfinder/` *(enable GitHub Pages → Source: GitHub Actions)*
-
----
-
-## Highlights (V2)
-
-- **Core Engine in Blood → WebAssembly (zero external imports):**
-  - **01 A\*** — Binary Min-Heap + Manhattan Heuristic (optimal weighted path, fewest visited nodes)
-  - **02 Dijkstra** — Binary Min-Heap (optimal weighted path avoiding Mud 5×)
-  - **03 Bidirectional BFS** — Dual layer-by-layer queues meeting in the middle (shortest unweighted hops, half the scan)
-  - **04 BFS** — FIFO Queue (shortest unweighted hop count)
-  - **05 Greedy Best-First** — Heuristic-only Min-Heap (fast probe toward goal, non-optimal around walls/mud)
-  - **06 DFS** — LIFO Stack (deep corridor probe for visual comparison)
-  - **Maze & Map Presets** — Iterative Recursive Backtracker (`xorshift64` PRNG) + 3 curated architectural presets (**Swamp**, **Spiral**, **Chokepoint Rooms**)
-- **Compare Benchmark Mode (`COMPARE` / `B`):**
-  - Runs all 6 Blood WASM algorithms on the current grid simultaneously and displays an editorial comparison table of **Visited**, **Steps**, **Total Cost**, and **Blood WASM Compute Time (`µs`)**. Click any row to visualize it on the 3D board.
-- **3D Chase Mini-Game (`PLAY` / `G`):**
-  - Move the green Player beacon with `WASD` / Arrow keys to collect golden Amber nodes while dodging the red Hunter AI—whose pursuit path recalculates in real time via **Blood WASM A\*** on every step (with Mud 5× slowing both sides!).
-- **Editorial 3D Stage (Three.js):**
-  - Single-draw-call `InstancedMesh` rendering (`35 × 19` grid), spring-animated wall extrusions, recessed Mud 5× slabs, floating beacons, glowing 3D path beam, orbit camera, zoom, and smooth `ISO 3D` / `TOP 2D` toggle.
-- **Verified with Blood Unit Tests (`14/14` passing):**
-  - Automated tests for `Grid`, `MinHeap`, `BFS`, `DFS`, `Dijkstra`, `A*`, `Greedy`, `Bidirectional BFS`, `Maze Generator`, and all 3 `Presets`.
+> **Live Demo:** `https://wheeznt.github.io/pathfinder/`
 
 ---
 
-## Architecture
+## 10 Algorithms Included
 
-```text
-pathfinder/
-├── engine/                       # Core algorithmic engine (100% Blood -> WASM)
-│   ├── package.blood             # Blood manifest & FFI symbol exports
-│   ├── lib.blood                 # Shared types: Cell, Pos, SearchResult
-│   ├── grid.blood                # Flat 1D row-major Grid & 4-way neighbor lookup
-│   ├── heap.blood                # Binary Min-Heap (Priority Queue)
-│   ├── bfs.blood                 # BFS + shared path reconstruction
-│   ├── algo.blood                # DFS, Dijkstra, A*, Greedy, Bidirectional BFS
-│   ├── maze.blood                # Seeded Recursive Backtracker maze generator
-│   ├── presets.blood             # Curated Swamp, Spiral, and Rooms map presets
-│   ├── wasm_api.blood            # @export("wasm_solve" | "wasm_generate_maze" | "wasm_generate_preset")
-│   ├── bfs_tests.blood           # Grid & BFS unit tests
-│   └── algo_tests.blood          # Min-Heap, DFS, Dijkstra, A*, Greedy, Bi-BFS, Maze & Preset tests
-│
-└── web/                          # Frontend app (Vite + TypeScript + Three.js)
-    ├── public/wasm/              # Compiled pathfinder.wasm
-    └── src/
-        ├── wasm/bridge.ts        # Type-safe Blood WASM memory, solve, benchmark & map wrapper
-        ├── renderer/board3d.ts   # Three.js InstancedMesh 3D board, Chase beacons & raycasting
-        ├── style.css             # Editorial Swiss/minimalist HUD styling
-        └── main.ts               # Visualizer, Compare panel, Chase gameplay & keyboard controls
-```
+| # | Algorithm | Data Structure | Guarantee |
+|---|---|---|---|
+| **01** | **A\* (A-Star)** | Binary Min-Heap ($f = g + h$) | Weighted optimal |
+| **02** | **Weighted A\*** | Binary Min-Heap ($f = g + 2.5h$) | Fast, bounded near-optimal |
+| **03** | **Bidirectional A\*** | Dual guided Min-Heaps | Weighted optimal |
+| **04** | **Dijkstra** | Binary Min-Heap ($f = g$) | Weighted optimal |
+| **05** | **SPFA (Bellman-Ford)** | Queue edge relaxation | Weighted optimal |
+| **06** | **Bidirectional BFS** | Dual layer-by-layer queues | Unweighted shortest hops |
+| **07** | **Breadth-First (BFS)** | FIFO Queue | Unweighted shortest hops |
+| **08** | **Greedy Best-First** | Heuristic-only Min-Heap ($f = h$) | Fast probe, non-optimal |
+| **09** | **Beam Search** | Memory-capped frontier ($k = 12$) | Narrow heuristic spotlight |
+| **10** | **Depth-First (DFS)** | LIFO Stack | Deep corridor probe |
+
+---
+
+## Key Features
+
+- **Interactive 3D Stage (Three.js `InstancedMesh`):** Draw solid walls & weighted **Mud (5×)** tiles, drag Start/Goal beacons, orbit/zoom freely in 3D, or toggle smoothly to **TOP 2D**.
+- **Compare All 10 Mode (`COMPARE` / `B`):** Runs all 10 algorithms simultaneously on the current grid and compares **Visited**, **Steps**, **Total Cost**, and **Compute Time (`µs`)**. Click any row to visualize it on the 3D board.
+- **Map Presets & Maze Generator:** Instant **Weighted Swamp**, **Architectural Spiral**, **Chokepoint Rooms**, and seeded **Random Mazes** (Recursive Backtracker).
+- **3D A\* Chase Mode (`PLAY` / `G`):** Move the green beacon (`WASD` / Arrows) to collect amber targets while outrunning a red Hunter AI that recalculates its shortest A\* route on every move.
+- **Guided Tutorials:** Built-in interactive English guides for both the 3D Studio (`GUIDE` / `?`) and Chase Arena.
+- **Blood → WebAssembly Core (`16/16` unit tests passing, `0` lint findings):** All data structures and search algorithms live in `engine/*.blood` and compile to a standalone `.wasm` module with zero external imports.
 
 ---
 
@@ -61,16 +40,14 @@ pathfinder/
 |---|---|
 | Draw / erase Walls or Mud | **Left-click & drag** on the board |
 | Move Start (`S`) or Goal (`G`) | **Drag** the green or red beacon |
-| Orbit 3D camera | **Right-drag**, **Shift + drag**, or drag empty background |
+| Orbit 3D camera | **Right-drag**, **Shift + drag**, or drag empty space |
 | Zoom | **Scroll wheel** |
 | Run / Stop Visualizer | `Space` |
-| Open / Close Compare Benchmark | `B` |
+| Switch algorithms (`01` – `10`) | `1`–`9`, `0`, or `[` / `]` |
+| Open / Close 10-Algo Compare | `B` |
 | Start / Exit 3D Chase Mode | `G` / `Esc` |
 | Move Player in Chase Mode | `W A S D` or Arrow keys (`R` to restart) |
-| Generate Maze | `M` |
-| Toggle `ISO 3D` / `TOP 2D` | `V` |
-| Clear overlay | `C` |
-| Switch algorithms (`A*` .. `DFS`) | `1` – `6` |
+| Generate Maze / Toggle 3D-2D / Clear / Guide | `M` / `V` / `C` / `?` |
 
 ---
 
