@@ -389,6 +389,52 @@
       <p class="panel-foot">CLICK ANY ROW TO VISUALIZE ON THE 3D BOARD · AMBER = OPTIMAL COST</p>
     </section>
 
+    <!-- Chase Mode Briefing / Tutorial Modal -->
+    <div id="chaseGuideBackdrop" class="guide-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="chaseGuideTitle">
+      <section class="guide-modal">
+        <div class="guide-head">
+          <span>CHASE ARENA BRIEFING · BLOOD A* PURSUIT</span>
+          <button id="chaseGuideSkipBtn" type="button" class="panel-close">EXIT [ESC]</button>
+        </div>
+
+        <div class="guide-body">
+          <p class="guide-kicker">HOW TO PLAY — REAL-TIME 3D SURVIVAL</p>
+          <h2 id="chaseGuideTitle" class="guide-title">Outrun the AI.</h2>
+          <div class="guide-list">
+            <div class="guide-item">
+              <span class="gi-tag"><i style="background:#34D399"></i>YOU (GREEN)</span>
+              <p>You control the <strong>green beacon</strong>. Move around the 3D board using <strong>W A S D</strong> or the <strong>Arrow keys</strong>.</p>
+            </div>
+            <div class="guide-item">
+              <span class="gi-tag"><i style="background:#F0544F"></i>HUNTER (RED)</span>
+              <p>The <strong>red beacon</strong> is an AI hunter running <strong>Blood WebAssembly A*</strong>. After every move, it recalculates the shortest optimal path straight toward you (shown by the crimson pursuit beam). Stay out of its reach.</p>
+            </div>
+            <div class="guide-item">
+              <span class="gi-tag"><i style="background:#FFBA19"></i>TARGET (AMBER)</span>
+              <p>Collect as many glowing <strong>amber beacons</strong> as possible. Each pickup adds <strong>+1</strong> to your score and spawns a new target elsewhere on the board.</p>
+            </div>
+            <div class="guide-item">
+              <span class="gi-tag">TERRAIN &amp; VIEW</span>
+              <p>Walls block both you and the hunter, while <strong>Mud (5×)</strong> slows down whoever steps into it—use corners and mud traps to buy time. Drag the board to orbit or press <strong>V</strong> for <strong>TOP 2D</strong> view.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="guide-foot">
+          <div class="guide-foot-left">
+            <label class="guide-optout">
+              <input id="chaseGuideDontShow" type="checkbox" />
+              <span>DON'T SHOW AGAIN</span>
+            </label>
+          </div>
+          <div class="guide-nav-btns">
+            <button id="chaseGuideCancelBtn" type="button" class="hud-link">EXIT</button>
+            <button id="chaseGuideStartBtn" type="button" class="hud-cta">START CHASE →</button>
+          </div>
+        </div>
+      </section>
+    </div>
+
     <!-- Chase Mode Caught / Game Over Overlay -->
     <section id="chaseOverlay" class="chase-overlay" hidden role="dialog" aria-label="Chase game over">
       <p class="overlay-kicker">BLOOD A* HUNTER INTERCEPTED</p>

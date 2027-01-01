@@ -117,6 +117,12 @@ async function bootstrap(): Promise<void> {
   const guideTabs = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-guide-step]'))
   const guidePanes = Array.from(document.querySelectorAll<HTMLElement>('[data-step-pane]'))
 
+  const chaseGuideBackdrop = mustEl<HTMLDivElement>('chaseGuideBackdrop')
+  const chaseGuideSkipBtn = mustEl<HTMLButtonElement>('chaseGuideSkipBtn')
+  const chaseGuideCancelBtn = mustEl<HTMLButtonElement>('chaseGuideCancelBtn')
+  const chaseGuideStartBtn = mustEl<HTMLButtonElement>('chaseGuideStartBtn')
+  const chaseGuideDontShow = mustEl<HTMLInputElement>('chaseGuideDontShow')
+
   const comparePanel = mustEl<HTMLElement>('comparePanel')
   const compareBody = mustEl<HTMLTableSectionElement>('compareBody')
   const compareCloseBtn = mustEl<HTMLButtonElement>('compareCloseBtn')
@@ -154,6 +160,8 @@ async function bootstrap(): Promise<void> {
   let selectedAlgo: AlgoId = AlgoId.AStar
   let guideStep = 0
   const GUIDE_HIDE_KEY = 'pathfinder_studio_guide_hide'
+  const CHASE_GUIDE_HIDE_KEY = 'pathfinder_chase_guide_hide'
+  let chaseStarted = false
   let rafId: number | null = null
   let ambientTimer: number | null = null
   let ambientCycle = 0
@@ -381,6 +389,7 @@ async function bootstrap(): Promise<void> {
     stopAnimation()
     closeCompare()
     guideBackdrop.hidden = true
+    chaseGuideBackdrop.hidden = true
     guideBtn.classList.remove('is-on')
 
     appMode = 'landing'
@@ -564,7 +573,40 @@ async function bootstrap(): Promise<void> {
     }
   }
 
-  function startChaseSession(): void {
+  function openChaseGuide(): void {
+    if (chaseTimer !== null) {
+      clearInterval(chaseTimer)
+      chaseTimer = null
+    }
+    chaseGuideDontShow.checked = localStorage.getItem(CHASE_GUIDE_HIDE_KEY) === '1'
+    chaseGuideStartBtn.textContent = chaseStarted ? 'RESUME CHASE →' : 'START CHASE →'
+    chaseGuideCancelBtn.textContent = chaseStarted ? 'CLOSE' : 'EXIT'
+    chaseGuideSkipBtn.textContent = chaseStarted ? 'RESUME [ESC]' : 'EXIT [ESC]'
+    chaseGuideBackdrop.hidden = false
+    guideBtn.classList.add('is-on')
+    statStatus.textContent = 'BRIEFING'
+  }
+
+  function persistChaseGuideOptOut(): void {
+    if (chaseGuideDontShow.checked) {
+      localStorage.setItem(CHASE_GUIDE_HIDE_KEY, '1')
+    } else {
+      localStorage.removeItem(CHASE_GUIDE_HIDE_KEY)
+    }
+  }
+
+  function beginChaseLoop(): void {
+    persistChaseGuideOptOut()
+    chaseGuideBackdrop.hidden = true
+    guideBtn.classList.remove('is-on')
+    chaseStarted = true
+    if (!chaseCaught && chaseTimer === null) {
+      statStatus.textContent = 'HUNTING'
+      chaseTimer = window.setInterval(stepHunterAI, 430)
+    }
+  }
+
+  function startChaseSession(skipBriefing = false): void {
     if (!engine) return
     stopAnimation()
     closeCompare()
@@ -576,6 +618,7 @@ async function bootstrap(): Promise<void> {
 
     chaseActive = true
     chaseCaught = false
+    chaseStarted = false
     chaseScore = 0
     hunterMudDelay = 0
     playerMoveCooldownUntil = 0
@@ -607,10 +650,13 @@ async function bootstrap(): Promise<void> {
 
     chaseScoreEl.textContent = pad2(chaseScore)
     chaseBestEl.textContent = pad2(chaseBest)
-    statStatus.textContent = 'HUNTING'
     cellReadout.textContent = 'WASD / ARROWS MOVE · DRAG TO ORBIT · MUD SLOWS BOTH SIDES'
 
-    chaseTimer = window.setInterval(stepHunterAI, 430)
+    if (skipBriefing || localStorage.getItem(CHASE_GUIDE_HIDE_KEY) === '1') {
+      beginChaseLoop()
+    } else {
+      openChaseGuide()
+    }
   }
 
   function exitChaseMode(): void {
@@ -621,8 +667,11 @@ async function bootstrap(): Promise<void> {
     }
     chaseActive = false
     chaseCaught = false
+    chaseStarted = false
     chaseTarget = null
 
+    chaseGuideBackdrop.hidden = true
+    guideBtn.classList.remove('is-on')
     board.editingLocked = false
     board.setTarget(null)
     board.clearOverlay()
@@ -643,7 +692,7 @@ async function bootstrap(): Promise<void> {
   }
 
   function movePlayer(dr: number, dc: number): void {
-    if (!chaseActive || chaseCaught) return
+    if (!chaseActive || chaseCaught || !chaseGuideBackdrop.hidden) return
     const now = performance.now()
     if (now < playerMoveCooldownUntil) return
 
@@ -834,7 +883,29 @@ async function bootstrap(): Promise<void> {
     })
   }
 
-  guideBtn.addEventListener('click', () => (guideBackdrop.hidden ? openGuide(0) : closeGuide()))
+  guideBtn.addEventListener('click', () => {
+    if (chaseActive) {
+      if (chaseGuideBackdrop.hidden) openChaseGuide()
+      else beginChaseLoop()
+      return
+    }
+    if (guideBackdrop.hidden) openGuide(0)
+    else closeGuide()
+  })
+
+  const dismissChaseGuide = () => {
+    persistChaseGuideOptOut()
+    if (chaseStarted) beginChaseLoop()
+    else exitChaseMode()
+  }
+
+  chaseGuideStartBtn.addEventListener('click', beginChaseLoop)
+  chaseGuideSkipBtn.addEventListener('click', dismissChaseGuide)
+  chaseGuideCancelBtn.addEventListener('click', dismissChaseGuide)
+  chaseGuideBackdrop.addEventListener('click', (e) => {
+    if (e.target === chaseGuideBackdrop) dismissChaseGuide()
+  })
+
   guideSkipBtn.addEventListener('click', closeGuide)
   guideBackdrop.addEventListener('click', (e) => {
     if (e.target === guideBackdrop) closeGuide()
@@ -865,7 +936,7 @@ async function bootstrap(): Promise<void> {
   chaseBtn.addEventListener('click', () => (chaseActive ? exitChaseMode() : startChaseSession()))
   chaseStopBtn.addEventListener('click', exitChaseMode)
   chaseExitBtn.addEventListener('click', exitChaseMode)
-  chaseRestartBtn.addEventListener('click', startChaseSession)
+  chaseRestartBtn.addEventListener('click', () => startChaseSession(true))
 
   viewBtn.addEventListener('click', toggleCameraView)
   brushWallBtn.addEventListener('click', () => setBrush(CellType.Wall))
@@ -892,6 +963,10 @@ async function bootstrap(): Promise<void> {
     if (e.target instanceof HTMLInputElement) return
 
     if (e.key === 'Escape') {
+      if (!chaseGuideBackdrop.hidden) {
+        dismissChaseGuide()
+        return
+      }
       if (!guideBackdrop.hidden) {
         closeGuide()
         return
@@ -904,6 +979,14 @@ async function bootstrap(): Promise<void> {
         closeCompare()
         return
       }
+    }
+
+    if (!chaseGuideBackdrop.hidden) {
+      if (e.key === 'Enter' || e.code === 'Space') {
+        e.preventDefault()
+        beginChaseLoop()
+      }
+      return
     }
 
     if (!guideBackdrop.hidden) {
@@ -937,7 +1020,9 @@ async function bootstrap(): Promise<void> {
         e.preventDefault()
         movePlayer(0, 1)
       } else if (e.key === 'r' || e.key === 'R') {
-        startChaseSession()
+        startChaseSession(true)
+      } else if (e.key === '?') {
+        openChaseGuide()
       } else if (e.key === 'v' || e.key === 'V') {
         toggleCameraView()
       }
