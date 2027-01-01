@@ -1,83 +1,89 @@
 import './style.css'
 import { AlgoId, CellType, PathfinderEngine } from './wasm/bridge'
-import { GridCanvas } from './renderer/gridCanvas'
+import { Board3D } from './renderer/board3d'
 
-// Dimensi ganjil (35 x 19) agar algoritma Recursive Backtracker labirin menghasilkan dinding yang simetris
+// Odd dimensions (35 x 19) ensure crisp symmetric walls for Recursive Backtracker mazes
 const GRID_COLS = 35
 const GRID_ROWS = 19
 
-interface AlgoMeta {
+interface AlgoSpec {
+  code: string
   shortName: string
-  descriptionHtml: string
+  caption: string
 }
 
-const ALGO_INFO: Record<AlgoId, AlgoMeta> = {
-  [AlgoId.BFS]: {
-    shortName: 'BFS',
-    descriptionHtml:
-      '<span class="text-sky-400 font-semibold">BFS (Breadth-First Search):</span> Memakai Queue (FIFO). Selalu menemukan jumlah langkah paling sedikit, tetapi mengabaikan bobot Lumpur (5×).',
-  },
-  [AlgoId.DFS]: {
-    shortName: 'DFS',
-    descriptionHtml:
-      '<span class="text-sky-400 font-semibold">DFS (Depth-First Search):</span> Memakai Stack (LIFO). Menyelam sedalam mungkin ke satu arah dulu — cepat, namun tidak menjamin jalur terpendek.',
+const ALGO_SPECS: Record<AlgoId, AlgoSpec> = {
+  [AlgoId.AStar]: {
+    code: '01',
+    shortName: 'A*',
+    caption: '01 / MIN-HEAP + MANHATTAN HEURISTIC — OPTIMAL WEIGHTED PATH',
   },
   [AlgoId.Dijkstra]: {
-    shortName: 'Dijkstra',
-    descriptionHtml:
-      '<span class="text-sky-400 font-semibold">Dijkstra:</span> Memakai Binary Min-Heap. Menjelajah menyebar berdasarkan total bobot — dijamin menemukan jalur termurah dan menghindari Lumpur (5×).',
+    code: '02',
+    shortName: 'DIJKSTRA',
+    caption: '02 / BINARY MIN-HEAP — UNIFORM WEIGHTED FRONTIER (AVOIDS MUD 5X)',
   },
-  [AlgoId.AStar]: {
-    shortName: 'A*',
-    descriptionHtml:
-      '<span class="text-sky-400 font-semibold">A* (A-Star):</span> Memakai Binary Min-Heap + heuristik Manhattan Distance. Dijamin menemukan jalur termurah sambil mengecek kotak jauh lebih sedikit daripada Dijkstra.',
+  [AlgoId.BFS]: {
+    code: '03',
+    shortName: 'BFS',
+    caption: '03 / FIFO QUEUE — SHORTEST UNWEIGHTED HOPS (IGNORES MUD 5X)',
+  },
+  [AlgoId.DFS]: {
+    code: '04',
+    shortName: 'DFS',
+    caption: '04 / LIFO STACK — DEEP CORRIDOR PROBE (NON-OPTIMAL PATH)',
   },
 }
 
 function mustEl<T extends HTMLElement>(id: string): T {
   const el = document.getElementById(id)
-  if (!el) throw new Error(`Element #${id} tidak ditemukan`)
+  if (!el) throw new Error(`Element #${id} not found`)
   return el as T
 }
 
+function pad3(n: number): string {
+  return String(n).padStart(3, '0')
+}
+
 function formatMs(ms: number): string {
-  return ms < 1 ? `${Math.round(ms * 1000)} µs` : `${ms.toFixed(2)} ms`
+  return ms < 1 ? `${Math.round(ms * 1000)} µS` : `${ms.toFixed(2)} MS`
 }
 
 async function bootstrap(): Promise<void> {
+  const canvasEl = mustEl<HTMLCanvasElement>('gl')
   const wasmBadge = mustEl<HTMLSpanElement>('wasmBadge')
-  const algoSelect = mustEl<HTMLSelectElement>('algoSelect')
-  const algoDesc = mustEl<HTMLDivElement>('algoDesc')
+  const algoCaption = mustEl<HTMLParagraphElement>('algoCaption')
+  const viewBtn = mustEl<HTMLButtonElement>('viewBtn')
+  const mazeBtn = mustEl<HTMLButtonElement>('mazeBtn')
+  const runBtn = mustEl<HTMLButtonElement>('runBtn')
   const brushWallBtn = mustEl<HTMLButtonElement>('brushWallBtn')
   const brushMudBtn = mustEl<HTMLButtonElement>('brushMudBtn')
   const speedRange = mustEl<HTMLInputElement>('speedRange')
-  const runBtn = mustEl<HTMLButtonElement>('runBtn')
-  const mazeBtn = mustEl<HTMLButtonElement>('mazeBtn')
   const clearPathBtn = mustEl<HTMLButtonElement>('clearPathBtn')
   const resetBtn = mustEl<HTMLButtonElement>('resetBtn')
+  const cellReadout = mustEl<HTMLDivElement>('cellReadout')
 
-  const statVisited = mustEl<HTMLSpanElement>('statVisited')
-  const statPath = mustEl<HTMLSpanElement>('statPath')
-  const statCost = mustEl<HTMLSpanElement>('statCost')
-  const statTime = mustEl<HTMLSpanElement>('statTime')
-  const statStatus = mustEl<HTMLDivElement>('statStatus')
+  const statVisited = mustEl<HTMLElement>('statVisited')
+  const statPath = mustEl<HTMLElement>('statPath')
+  const statCost = mustEl<HTMLElement>('statCost')
+  const statTime = mustEl<HTMLElement>('statTime')
+  const statStatus = mustEl<HTMLSpanElement>('statStatus')
+  const algoTabs = Array.from(document.querySelectorAll<HTMLButtonElement>('.algo-tab'))
 
-  const canvasEl = mustEl<HTMLCanvasElement>('gridCanvas')
-  const canvasHost = mustEl<HTMLDivElement>('canvasHost')
-
+  let selectedAlgo: AlgoId = AlgoId.AStar
   let rafId: number | null = null
   let isRunning = false
   let engine: PathfinderEngine | null = null
 
-  function currentAlgo(): AlgoId {
-    return Number(algoSelect.value) as AlgoId
-  }
-
   function syncAlgoUI(): void {
-    const meta = ALGO_INFO[currentAlgo()]
-    algoDesc.innerHTML = meta.descriptionHtml
+    const spec = ALGO_SPECS[selectedAlgo]
+    algoCaption.textContent = spec.caption
+    for (const tab of algoTabs) {
+      tab.classList.toggle('is-active', Number(tab.dataset.algo) === selectedAlgo)
+    }
     if (!isRunning) {
-      runBtn.textContent = `▶ Jalankan ${meta.shortName}`
+      runBtn.textContent = `RUN ${spec.shortName}`
+      runBtn.classList.remove('is-stop')
     }
   }
 
@@ -87,49 +93,79 @@ async function bootstrap(): Promise<void> {
       rafId = null
     }
     isRunning = false
-    runBtn.textContent = `▶ Jalankan ${ALGO_INFO[currentAlgo()].shortName}`
+    runBtn.textContent = `RUN ${ALGO_SPECS[selectedAlgo].shortName}`
+    runBtn.classList.remove('is-stop')
   }
 
   function resetStats(): void {
-    statVisited.textContent = '0'
-    statPath.textContent = '0'
-    statCost.textContent = '0'
-    statTime.textContent = '-'
-    statStatus.textContent = 'Siap'
+    statVisited.textContent = '000'
+    statPath.textContent = '000'
+    statCost.textContent = '000'
+    statTime.textContent = '—'
+    statStatus.textContent = 'READY'
   }
 
-  const grid = new GridCanvas(canvasEl, canvasHost, GRID_COLS, GRID_ROWS, {
+  const board = new Board3D(canvasEl, GRID_COLS, GRID_ROWS, {
     onGridMutated: () => {
       if (isRunning) stopAnimation()
-      grid.clearOverlay()
+      board.clearOverlay()
       resetStats()
+    },
+    onHoverCell: (pos) => {
+      if (!pos) {
+        cellReadout.textContent = 'LEFT-DRAG DRAW · DRAG VOID TO ORBIT · SCROLL ZOOM'
+        return
+      }
+      const r = String(pos.row).padStart(2, '0')
+      const c = String(pos.col).padStart(2, '0')
+      let tag = 'FLOOR'
+      if (pos.row === board.start.row && pos.col === board.start.col) {
+        tag = 'START NODE'
+      } else if (pos.row === board.goal.row && pos.col === board.goal.col) {
+        tag = 'GOAL NODE'
+      } else {
+        const cell = board.cells[board.indexOf(pos.row, pos.col)]
+        if (cell === CellType.Wall) tag = 'WALL BLOCK'
+        else if (cell === CellType.Mud) tag = 'MUD 5X COST'
+      }
+      cellReadout.textContent = `CELL [R${r} · C${c}] — ${tag}`
     },
   })
 
   function setBrush(type: CellType): void {
-    grid.brush = type
-    const activeWall = 'px-2.5 py-1.5 font-medium bg-slate-200 text-zinc-950 transition-colors cursor-pointer'
-    const activeMud = 'px-2.5 py-1.5 font-medium bg-amber-600 text-zinc-950 transition-colors cursor-pointer'
-    const inactive = 'px-2.5 py-1.5 font-medium bg-zinc-950 text-zinc-400 hover:text-zinc-100 transition-colors cursor-pointer'
+    board.brush = type
+    brushWallBtn.className = type === CellType.Wall ? 'dock-btn is-active' : 'dock-btn'
+    brushMudBtn.className = type === CellType.Mud ? 'dock-btn is-mud-active' : 'dock-btn'
+  }
 
-    brushWallBtn.className = type === CellType.Wall ? activeWall : inactive
-    brushMudBtn.className = type === CellType.Mud ? activeMud : inactive
+  function selectAlgorithm(algo: AlgoId): void {
+    selectedAlgo = algo
+    if (isRunning) stopAnimation()
+    board.clearOverlay()
+    resetStats()
+    syncAlgoUI()
+  }
+
+  function toggleCameraView(): void {
+    const next = board.cameraMode === 'iso' ? 'top' : 'iso'
+    board.setCameraMode(next)
+    viewBtn.textContent = next === 'top' ? 'TOP 2D' : 'ISO 3D'
+    viewBtn.classList.toggle('is-on', next === 'top')
   }
 
   syncAlgoUI()
 
-  // Load Blood WebAssembly module
+  // Load Blood WebAssembly engine
   try {
     engine = await PathfinderEngine.load('./wasm/pathfinder.wasm')
     const kb = (engine.binarySizeBytes / 1024).toFixed(1)
-    wasmBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>Blood WASM Ready (${kb} KB)`
+    wasmBadge.className = 'ready'
+    wasmBadge.innerHTML = `<i class="dot-ok"></i>BLOOD WASM ${kb} KB`
     runBtn.disabled = false
     mazeBtn.disabled = false
   } catch (err) {
-    wasmBadge.className =
-      'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-rose-500/10 text-rose-400 border border-rose-500/25'
-    wasmBadge.textContent = 'Gagal memuat Blood WASM'
-    statStatus.textContent = err instanceof Error ? err.message : 'WASM error'
+    wasmBadge.textContent = 'WASM LOAD FAILED'
+    statStatus.textContent = err instanceof Error ? err.message.toUpperCase() : 'WASM ERROR'
     return
   }
 
@@ -137,27 +173,28 @@ async function bootstrap(): Promise<void> {
     if (!engine) return
     if (isRunning) {
       stopAnimation()
-      statStatus.textContent = 'Dijeda'
+      statStatus.textContent = 'PAUSED'
       return
     }
 
-    grid.clearOverlay()
-    const algoId = currentAlgo()
+    board.clearOverlay()
+    const algo = selectedAlgo
     const result = engine.solve(
-      algoId,
-      grid.cols,
-      grid.rows,
-      grid.start,
-      grid.goal,
-      grid.cells,
+      algo,
+      board.cols,
+      board.rows,
+      board.start,
+      board.goal,
+      board.cells,
     )
 
     statTime.textContent = formatMs(result.computeMs)
-    statCost.textContent = '0'
+    statCost.textContent = '000'
 
     isRunning = true
-    runBtn.textContent = '■ Stop'
-    statStatus.textContent = `Menjalankan ${ALGO_INFO[algoId].shortName}...`
+    runBtn.textContent = 'STOP'
+    runBtn.classList.add('is-stop')
+    statStatus.textContent = `SCANNING ${ALGO_SPECS[algo].shortName}`
 
     let vi = 0
     let pi = 0
@@ -165,39 +202,36 @@ async function bootstrap(): Promise<void> {
 
     const tick = (): void => {
       const speed = Number(speedRange.value)
-      const visitBatch = Math.max(1, Math.floor(speed * 1.3))
+      const visitBatch = Math.max(1, Math.floor(speed * 1.4))
 
       if (phase === 'visit') {
         for (let k = 0; k < visitBatch && vi < result.visited.length; k++) {
-          grid.markVisited(result.visited[vi++])
+          board.markVisited(result.visited[vi++])
         }
-        statVisited.textContent = String(vi)
+        statVisited.textContent = pad3(vi)
 
         if (vi >= result.visited.length) {
-          grid.clearFrontier()
+          board.clearFrontier()
           if (!result.found) {
-            grid.draw()
             stopAnimation()
-            statStatus.textContent = 'Jalan buntu (tidak ditemukan)'
+            statStatus.textContent = 'NO PATH'
             return
           }
           phase = 'path'
-          statStatus.textContent = 'Menggambar jalur...'
+          statStatus.textContent = 'TRACING ROUTE'
         }
-        grid.draw()
         rafId = requestAnimationFrame(tick)
       } else {
         const pathBatch = speed >= 8 ? 2 : 1
         for (let k = 0; k < pathBatch && pi < result.path.length; k++) {
-          grid.markPathStep(result.path[pi++])
+          board.markPathStep(result.path[pi++])
         }
-        statPath.textContent = String(Math.max(0, pi - 1))
-        grid.draw()
+        statPath.textContent = pad3(Math.max(0, pi - 1))
 
         if (pi >= result.path.length) {
-          statCost.textContent = String(result.totalCost)
+          statCost.textContent = pad3(result.totalCost)
           stopAnimation()
-          statStatus.textContent = 'Selesai'
+          statStatus.textContent = 'COMPLETE'
           return
         }
         rafId = requestAnimationFrame(tick)
@@ -207,37 +241,63 @@ async function bootstrap(): Promise<void> {
     rafId = requestAnimationFrame(tick)
   }
 
-  algoSelect.addEventListener('change', () => {
-    if (isRunning) stopAnimation()
-    grid.clearOverlay()
+  function triggerMaze(): void {
+    if (!engine) return
+    stopAnimation()
+    const { cells, computeMs } = engine.generateMaze(board.cols, board.rows)
+    board.applyGeneratedMaze(cells)
     resetStats()
-    syncAlgoUI()
-  })
+    statTime.textContent = formatMs(computeMs)
+    statStatus.textContent = 'MAZE GENERATED'
+  }
 
+  for (const tab of algoTabs) {
+    tab.addEventListener('click', () => {
+      selectAlgorithm(Number(tab.dataset.algo) as AlgoId)
+    })
+  }
+
+  viewBtn.addEventListener('click', toggleCameraView)
   brushWallBtn.addEventListener('click', () => setBrush(CellType.Wall))
   brushMudBtn.addEventListener('click', () => setBrush(CellType.Mud))
   runBtn.addEventListener('click', runSearch)
-
-  mazeBtn.addEventListener('click', () => {
-    if (!engine) return
-    stopAnimation()
-    const { cells, computeMs } = engine.generateMaze(grid.cols, grid.rows)
-    grid.applyGeneratedMaze(cells)
-    resetStats()
-    statTime.textContent = formatMs(computeMs)
-    statStatus.textContent = 'Labirin baru siap!'
-  })
+  mazeBtn.addEventListener('click', triggerMaze)
 
   clearPathBtn.addEventListener('click', () => {
     stopAnimation()
-    grid.clearOverlay()
+    board.clearOverlay()
     resetStats()
   })
 
   resetBtn.addEventListener('click', () => {
     stopAnimation()
-    grid.clearWalls()
+    board.clearWalls()
     resetStats()
+  })
+
+  // Keyboard shortcuts for fast exploration
+  window.addEventListener('keydown', (e) => {
+    if (e.target instanceof HTMLInputElement) return
+    if (e.code === 'Space') {
+      e.preventDefault()
+      runSearch()
+    } else if (e.key === 'm' || e.key === 'M') {
+      triggerMaze()
+    } else if (e.key === 'v' || e.key === 'V') {
+      toggleCameraView()
+    } else if (e.key === 'c' || e.key === 'C') {
+      stopAnimation()
+      board.clearOverlay()
+      resetStats()
+    } else if (e.key === '1') {
+      selectAlgorithm(AlgoId.AStar)
+    } else if (e.key === '2') {
+      selectAlgorithm(AlgoId.Dijkstra)
+    } else if (e.key === '3') {
+      selectAlgorithm(AlgoId.BFS)
+    } else if (e.key === '4') {
+      selectAlgorithm(AlgoId.DFS)
+    }
   })
 }
 

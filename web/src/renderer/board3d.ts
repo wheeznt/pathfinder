@@ -1,0 +1,686 @@
+import * as THREE from 'three'
+import { CellType, type Pos } from '../wasm/bridge'
+
+type DragMode = 'start' | 'goal' | 'draw' | 'erase' | 'orbit' | null
+export type CameraMode = 'iso' | 'top'
+
+export interface Board3DCallbacks {
+  onGridMutated: () => void
+  onHoverCell?: (pos: Pos | null) => void
+}
+
+const STAGE_HEX = 0x1b1a18
+const COL_EMPTY = new THREE.Color(0x262522)
+const COL_WALL = new THREE.Color(0xe8e6df)
+const COL_MUD = new THREE.Color(0x6d421f)
+const COL_VISITED = new THREE.Color(0x3a5260)
+const COL_VISITED_MUD = new THREE.Color(0x5a4c3b)
+const COL_FRONTIER = new THREE.Color(0xedece7)
+const COL_PATH = new THREE.Color(0xffba19)
+const COL_START = new THREE.Color(0x34d399)
+const COL_GOAL = new THREE.Color(0xf0544f)
+
+/**
+ * Renderer 3D Three.js bergaya maket arsitektur editorial (terinspirasi estetika skarvo).
+ * Menggunakan InstancedMesh (1 draw call untuk 665 sel) + animasi spring 60 FPS,
+ * raycasting presisi untuk menggambar tembok/lumpur, dan kamera orbit halus (ISO 3D / TOP 2D).
+ */
+export class Board3D {
+  public readonly cols: number
+  public readonly rows: number
+  public readonly cells: Uint8Array
+  public start: Pos
+  public goal: Pos
+  public brush: CellType = CellType.Wall
+  public cameraMode: CameraMode = 'iso'
+
+  private readonly canvas: HTMLCanvasElement
+  private readonly callbacks: Board3DCallbacks
+  private readonly renderer: THREE.WebGLRenderer
+  private readonly scene: THREE.Scene
+  private readonly camera: THREE.PerspectiveCamera
+
+  private readonly total: number
+  private readonly tileMesh: THREE.InstancedMesh
+  private readonly curHeights: Float32Array
+  private readonly pulseBoost: Float32Array
+  private readonly curColors: THREE.Color[]
+
+  private readonly startBeacon: THREE.Group
+  private readonly goalBeacon: THREE.Group
+  private readonly hoverRing: THREE.LineSegments
+  private pathBeam: THREE.Mesh | null = null
+  private readonly pathBeamMat: THREE.MeshStandardMaterial
+
+  private readonly visitedSet = new Set<number>()
+  private readonly pathSet = new Set<number>()
+  private pathSequence: number[] = []
+  private frontierIdx = -1
+
+  // Camera spherical coordinates (damped interpolation)
+  private theta = -0.34
+  private phi = 0.78
+  private radius = 34
+  private targetTheta = -0.34
+  private targetPhi = 0.78
+  private targetRadius = 34
+  private readonly targetLook = new THREE.Vector3(0, 0.2, 0.6)
+
+  // Interaction state
+  private readonly raycaster = new THREE.Raycaster()
+  private readonly groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)
+  private readonly pointerNdc = new THREE.Vector2()
+  private readonly hitPoint = new THREE.Vector3()
+  private dragMode: DragMode = null
+  private lastPointerX = 0
+  private lastPointerY = 0
+  private hoverPos: Pos | null = null
+
+  // Reusable scratch objects (zero GC churn per frame)
+  private readonly dummy = new THREE.Object3D()
+  private readonly tmpColor = new THREE.Color()
+  private readonly clock = new THREE.Clock()
+  private loopId = 0
+
+  constructor(
+    canvas: HTMLCanvasElement,
+    cols: number,
+    rows: number,
+    callbacks: Board3DCallbacks,
+  ) {
+    this.canvas = canvas
+    this.cols = cols
+    this.rows = rows
+    this.total = cols * rows
+    this.callbacks = callbacks
+    this.cells = new Uint8Array(this.total)
+
+    this.start = { row: Math.floor(rows / 2), col: 3 }
+    this.goal = { row: Math.floor(rows / 2), col: cols - 4 }
+
+    // WebGL Renderer
+    this.renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: true,
+      powerPreference: 'high-performance',
+    })
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
+    this.renderer.setSize(window.innerWidth, window.innerHeight, false)
+    this.renderer.shadowMap.enabled = true
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping
+    this.renderer.toneMappingExposure = 1.08
+
+    // Scene & Editorial Charcoal Stage Atmosphere
+    this.scene = new THREE.Scene()
+    this.scene.background = new THREE.Color(STAGE_HEX)
+    this.scene.fog = new THREE.FogExp2(STAGE_HEX, 0.011)
+
+    // Camera
+    this.camera = new THREE.PerspectiveCamera(
+      36,
+      window.innerWidth / Math.max(1, window.innerHeight),
+      0.5,
+      180,
+    )
+    this.fitDefaultRadius()
+
+    // Architectural Studio Lighting
+    const hemi = new THREE.HemisphereLight(0xf6f4ee, 0x262420, 0.95)
+    this.scene.add(hemi)
+
+    const keyLight = new THREE.DirectionalLight(0xfff7e8, 1.55)
+    keyLight.position.set(16, 30, 18)
+    keyLight.castShadow = true
+    keyLight.shadow.mapSize.set(2048, 2048)
+    keyLight.shadow.camera.near = 5
+    keyLight.shadow.camera.far = 75
+    keyLight.shadow.camera.left = -24
+    keyLight.shadow.camera.right = 24
+    keyLight.shadow.camera.top = 18
+    keyLight.shadow.camera.bottom = -18
+    keyLight.shadow.bias = -0.0005
+    this.scene.add(keyLight)
+
+    const rimLight = new THREE.DirectionalLight(0x9bc4e2, 0.45)
+    rimLight.position.set(-20, 14, -18)
+    this.scene.add(rimLight)
+
+    // Architectural Monolith Plinth underneath the grid
+    this.buildArchitecturalPlinth()
+
+    // Instanced 3D Tiles (origin at base y=0 so scaling Y extrudes cleanly upward)
+    const tileGeo = new THREE.BoxGeometry(0.91, 1, 0.91)
+    tileGeo.translate(0, 0.5, 0)
+    const tileMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      roughness: 0.62,
+      metalness: 0.06,
+    })
+    this.tileMesh = new THREE.InstancedMesh(tileGeo, tileMat, this.total)
+    this.tileMesh.castShadow = true
+    this.tileMesh.receiveShadow = true
+    this.tileMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
+    this.scene.add(this.tileMesh)
+
+    // Per-cell animation buffers
+    this.curHeights = new Float32Array(this.total).fill(0.08)
+    this.pulseBoost = new Float32Array(this.total)
+    this.curColors = Array.from({ length: this.total }, () => COL_EMPTY.clone())
+
+    // Path glowing beam material
+    this.pathBeamMat = new THREE.MeshStandardMaterial({
+      color: 0xffba19,
+      emissive: 0xffba19,
+      emissiveIntensity: 0.55,
+      roughness: 0.3,
+      metalness: 0.1,
+    })
+
+    // Start & Goal floating architectural beacons
+    this.startBeacon = this.createBeacon(COL_START)
+    this.goalBeacon = this.createBeacon(COL_GOAL)
+    this.scene.add(this.startBeacon, this.goalBeacon)
+
+    // Crisp hairline hover selector ring
+    const hoverBox = new THREE.BoxGeometry(0.98, 0.06, 0.98)
+    const hoverEdges = new THREE.EdgesGeometry(hoverBox)
+    this.hoverRing = new THREE.LineSegments(
+      hoverEdges,
+      new THREE.LineBasicMaterial({ color: 0xffba19, transparent: true, opacity: 0.9 }),
+    )
+    this.hoverRing.visible = false
+    this.scene.add(this.hoverRing)
+
+    this.seedDemoObstacle()
+    this.syncInitialInstances()
+    this.bindEvents()
+    this.startLoop()
+  }
+
+  private buildArchitecturalPlinth(): void {
+    const plinthW = this.cols + 1.2
+    const plinthD = this.rows + 1.2
+    const plinthGeo = new THREE.BoxGeometry(plinthW, 0.7, plinthD)
+    const plinthMat = new THREE.MeshStandardMaterial({
+      color: 0x131210,
+      roughness: 0.9,
+      metalness: 0.05,
+    })
+    const plinth = new THREE.Mesh(plinthGeo, plinthMat)
+    plinth.position.set(0, -0.355, 0)
+    plinth.receiveShadow = true
+    this.scene.add(plinth)
+
+    // Razor-thin editorial hairline border around the plinth
+    const frameGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(plinthW + 0.02, 0.71, plinthD + 0.02))
+    const frameMat = new THREE.LineBasicMaterial({
+      color: 0xedece7,
+      transparent: true,
+      opacity: 0.16,
+    })
+    const frame = new THREE.LineSegments(frameGeo, frameMat)
+    frame.position.copy(plinth.position)
+    this.scene.add(frame)
+
+    // Subtle matte studio shadow catcher floor
+    const floorGeo = new THREE.PlaneGeometry(180, 180)
+    floorGeo.rotateX(-Math.PI / 2)
+    const floorMat = new THREE.MeshStandardMaterial({
+      color: STAGE_HEX,
+      roughness: 0.98,
+      metalness: 0,
+    })
+    const floor = new THREE.Mesh(floorGeo, floorMat)
+    floor.position.y = -0.71
+    floor.receiveShadow = true
+    this.scene.add(floor)
+  }
+
+  private createBeacon(color: THREE.Color): THREE.Group {
+    const group = new THREE.Group()
+
+    const crystalGeo = new THREE.OctahedronGeometry(0.36, 0)
+    const crystalMat = new THREE.MeshStandardMaterial({
+      color,
+      emissive: color,
+      emissiveIntensity: 0.45,
+      roughness: 0.25,
+      metalness: 0.15,
+    })
+    const crystal = new THREE.Mesh(crystalGeo, crystalMat)
+    crystal.castShadow = true
+    crystal.position.y = 0.95
+    crystal.name = 'crystal'
+    group.add(crystal)
+
+    const baseGeo = new THREE.RingGeometry(0.28, 0.42, 4)
+    baseGeo.rotateX(-Math.PI / 2)
+    baseGeo.rotateY(Math.PI / 4)
+    const baseMat = new THREE.MeshBasicMaterial({
+      color,
+      transparent: true,
+      opacity: 0.9,
+      side: THREE.DoubleSide,
+    })
+    const baseRing = new THREE.Mesh(baseGeo, baseMat)
+    baseRing.position.y = 0.14
+    group.add(baseRing)
+
+    return group
+  }
+
+  private fitDefaultRadius(): void {
+    const aspect = window.innerWidth / Math.max(1, window.innerHeight)
+    const base = aspect < 1 ? 52 / Math.max(0.55, aspect) : 34 / Math.min(1.35, Math.max(0.75, aspect / 1.5))
+    this.radius = this.targetRadius = THREE.MathUtils.clamp(base, 26, 62)
+  }
+
+  public setCameraMode(mode: CameraMode): void {
+    this.cameraMode = mode
+    if (mode === 'top') {
+      this.targetTheta = 0
+      this.targetPhi = 0.04
+      this.targetLook.set(0, 0, 0)
+    } else {
+      this.targetTheta = -0.34
+      this.targetPhi = 0.78
+      this.targetLook.set(0, 0.2, 0.6)
+    }
+  }
+
+  public indexOf(row: number, col: number): number {
+    return row * this.cols + col
+  }
+
+  private cellToWorld(row: number, col: number): { x: number; z: number } {
+    return {
+      x: col - (this.cols - 1) / 2,
+      z: row - (this.rows - 1) / 2,
+    }
+  }
+
+  public seedDemoObstacle(): void {
+    this.cells.fill(CellType.Empty)
+    this.start = { row: Math.floor(this.rows / 2), col: 3 }
+    this.goal = { row: Math.floor(this.rows / 2), col: this.cols - 4 }
+
+    const wallCol1 = Math.floor(this.cols * 0.36)
+    const wallCol2 = Math.floor(this.cols * 0.64)
+
+    for (let r = 2; r < this.rows - 2; r++) {
+      if (r !== this.rows - 4) {
+        this.cells[this.indexOf(r, wallCol1)] = CellType.Wall
+      }
+      if (r !== 3) {
+        this.cells[this.indexOf(r, wallCol2)] = CellType.Wall
+      }
+    }
+
+    const midRow = Math.floor(this.rows / 2)
+    for (let r = midRow - 2; r <= midRow + 2; r++) {
+      for (let c = wallCol1 + 2; c <= wallCol2 - 2; c++) {
+        this.cells[this.indexOf(r, c)] = CellType.Mud
+      }
+    }
+
+    this.cells[this.indexOf(this.start.row, this.start.col)] = CellType.Empty
+    this.cells[this.indexOf(this.goal.row, this.goal.col)] = CellType.Empty
+  }
+
+  public applyGeneratedMaze(mazeCells: Uint8Array): void {
+    this.cells.set(mazeCells.subarray(0, this.total))
+    this.start = { row: 1, col: 1 }
+    this.goal = { row: this.rows - 2, col: this.cols - 2 }
+    this.cells[this.indexOf(this.start.row, this.start.col)] = CellType.Empty
+    this.cells[this.indexOf(this.goal.row, this.goal.col)] = CellType.Empty
+    this.clearOverlay()
+    // Reset heights slightly so the new 3D maze rises dynamically out of the stage
+    for (let i = 0; i < this.total; i++) {
+      if (this.cells[i] === CellType.Wall) {
+        this.curHeights[i] = 0.08
+      }
+    }
+  }
+
+  public clearWalls(): void {
+    this.cells.fill(CellType.Empty)
+    this.start = { row: Math.floor(this.rows / 2), col: 3 }
+    this.goal = { row: Math.floor(this.rows / 2), col: this.cols - 4 }
+    this.clearOverlay()
+  }
+
+  public clearOverlay(): void {
+    this.visitedSet.clear()
+    this.pathSet.clear()
+    this.pathSequence = []
+    this.frontierIdx = -1
+    this.pulseBoost.fill(0)
+    this.rebuildPathBeam()
+  }
+
+  public markVisited(cellIdx: number): void {
+    this.visitedSet.add(cellIdx)
+    this.frontierIdx = cellIdx
+    this.pulseBoost[cellIdx] = 0.42
+  }
+
+  public clearFrontier(): void {
+    this.frontierIdx = -1
+  }
+
+  public markPathStep(cellIdx: number): void {
+    this.pathSet.add(cellIdx)
+    this.pathSequence.push(cellIdx)
+    this.pulseBoost[cellIdx] = 0.35
+    this.rebuildPathBeam()
+  }
+
+  private rebuildPathBeam(): void {
+    if (this.pathBeam) {
+      this.scene.remove(this.pathBeam)
+      this.pathBeam.geometry.dispose()
+      this.pathBeam = null
+    }
+    if (this.pathSequence.length < 2) return
+
+    const points = this.pathSequence.map((idx) => {
+      const r = Math.floor(idx / this.cols)
+      const c = idx % this.cols
+      const { x, z } = this.cellToWorld(r, c)
+      return new THREE.Vector3(x, 0.72, z)
+    })
+
+    const curve = new THREE.CatmullRomCurve3(points, false, 'catmullrom', 0.15)
+    const tubularSegments = Math.min(240, points.length * 4)
+    const geo = new THREE.TubeGeometry(curve, tubularSegments, 0.11, 8, false)
+    this.pathBeam = new THREE.Mesh(geo, this.pathBeamMat)
+    this.pathBeam.castShadow = true
+    this.scene.add(this.pathBeam)
+  }
+
+  private targetHeightFor(i: number): number {
+    const cell = this.cells[i]
+    if (cell === CellType.Wall) return 1.25
+    if (this.pathSet.has(i)) return 0.44
+    if (this.visitedSet.has(i)) return cell === CellType.Mud ? 0.12 : 0.21
+    if (cell === CellType.Mud) return 0.04
+    return 0.08
+  }
+
+  private targetColorFor(i: number): THREE.Color {
+    const cell = this.cells[i]
+    if (cell === CellType.Wall) return COL_WALL
+    if (this.pathSet.has(i)) return COL_PATH
+    if (this.visitedSet.has(i)) {
+      if (i === this.frontierIdx) return COL_FRONTIER
+      return cell === CellType.Mud ? COL_VISITED_MUD : COL_VISITED
+    }
+    if (cell === CellType.Mud) return COL_MUD
+    return COL_EMPTY
+  }
+
+  private syncInitialInstances(): void {
+    for (let r = 0; r < this.rows; r++) {
+      for (let c = 0; c < this.cols; c++) {
+        const i = this.indexOf(r, c)
+        const h = this.targetHeightFor(i)
+        this.curHeights[i] = h
+        this.curColors[i].copy(this.targetColorFor(i))
+        const { x, z } = this.cellToWorld(r, c)
+        this.dummy.position.set(x, 0, z)
+        this.dummy.scale.set(1, h, 1)
+        this.dummy.updateMatrix()
+        this.tileMesh.setMatrixAt(i, this.dummy.matrix)
+        this.tileMesh.setColorAt(i, this.curColors[i])
+      }
+    }
+    this.tileMesh.instanceMatrix.needsUpdate = true
+    if (this.tileMesh.instanceColor) this.tileMesh.instanceColor.needsUpdate = true
+  }
+
+  private startLoop(): void {
+    const frame = (): void => {
+      this.loopId = requestAnimationFrame(frame)
+      const dt = Math.min(this.clock.getDelta(), 0.05)
+      const elapsed = this.clock.elapsedTime
+
+      // Smooth damped camera orbit & zoom
+      const camEase = 1 - Math.exp(-8 * dt)
+      this.theta += (this.targetTheta - this.theta) * camEase
+      this.phi += (this.targetPhi - this.phi) * camEase
+      this.radius += (this.targetRadius - this.radius) * camEase
+
+      const sinPhi = Math.sin(this.phi)
+      this.camera.position.set(
+        this.targetLook.x + this.radius * sinPhi * Math.sin(this.theta),
+        this.targetLook.y + this.radius * Math.cos(this.phi),
+        this.targetLook.z + this.radius * sinPhi * Math.cos(this.theta),
+      )
+      this.camera.lookAt(this.targetLook)
+
+      // Animate all 3D tile extrusions, ripples, and color transitions
+      const spring = 1 - Math.exp(-13 * dt)
+      const decay = Math.exp(-9 * dt)
+      let matrixDirty = false
+      let colorDirty = false
+
+      for (let r = 0; r < this.rows; r++) {
+        for (let c = 0; c < this.cols; c++) {
+          const i = this.indexOf(r, c)
+          const boost = this.pulseBoost[i]
+          if (boost > 0.001) {
+            this.pulseBoost[i] = boost * decay
+          } else if (boost !== 0) {
+            this.pulseBoost[i] = 0
+          }
+
+          const targetH = this.targetHeightFor(i) + this.pulseBoost[i]
+          const prevH = this.curHeights[i]
+          const nextH = prevH + (targetH - prevH) * spring
+
+          if (Math.abs(nextH - prevH) > 0.0005 || boost > 0.001) {
+            this.curHeights[i] = nextH
+            const { x, z } = this.cellToWorld(r, c)
+            this.dummy.position.set(x, 0, z)
+            this.dummy.scale.set(1, Math.max(0.02, nextH), 1)
+            this.dummy.updateMatrix()
+            this.tileMesh.setMatrixAt(i, this.dummy.matrix)
+            matrixDirty = true
+          }
+
+          const targetCol = this.targetColorFor(i)
+          this.tmpColor.copy(targetCol)
+          if (this.pulseBoost[i] > 0.02 && this.cells[i] !== CellType.Wall) {
+            this.tmpColor.lerp(COL_FRONTIER, Math.min(0.85, this.pulseBoost[i] * 2))
+          }
+
+          const curCol = this.curColors[i]
+          const dr = this.tmpColor.r - curCol.r
+          const dg = this.tmpColor.g - curCol.g
+          const db = this.tmpColor.b - curCol.b
+          if (Math.abs(dr) + Math.abs(dg) + Math.abs(db) > 0.0015) {
+            curCol.r += dr * spring
+            curCol.g += dg * spring
+            curCol.b += db * spring
+            this.tileMesh.setColorAt(i, curCol)
+            colorDirty = true
+          }
+        }
+      }
+
+      if (matrixDirty) this.tileMesh.instanceMatrix.needsUpdate = true
+      if (colorDirty && this.tileMesh.instanceColor) this.tileMesh.instanceColor.needsUpdate = true
+
+      // Animate Start & Goal floating crystals
+      this.updateBeacon(this.startBeacon, this.start, elapsed, 0)
+      this.updateBeacon(this.goalBeacon, this.goal, elapsed, Math.PI)
+
+      // Update hover selector ring
+      if (this.hoverPos) {
+        const { x, z } = this.cellToWorld(this.hoverPos.row, this.hoverPos.col)
+        const h = this.curHeights[this.indexOf(this.hoverPos.row, this.hoverPos.col)]
+        this.hoverRing.position.set(x, h + 0.04, z)
+        this.hoverRing.visible = true
+      } else {
+        this.hoverRing.visible = false
+      }
+
+      this.renderer.render(this.scene, this.camera)
+    }
+
+    this.loopId = requestAnimationFrame(frame)
+  }
+
+  private updateBeacon(group: THREE.Group, pos: Pos, elapsed: number, phase: number): void {
+    const { x, z } = this.cellToWorld(pos.row, pos.col)
+    group.position.set(x, 0, z)
+    const crystal = group.getObjectByName('crystal')
+    if (crystal) {
+      crystal.position.y = 0.95 + Math.sin(elapsed * 2.4 + phase) * 0.12
+      crystal.rotation.y = elapsed * 0.9 + phase
+    }
+  }
+
+  private pickCell(e: PointerEvent): Pos | null {
+    const rect = this.canvas.getBoundingClientRect()
+    this.pointerNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1
+    this.pointerNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1
+
+    this.raycaster.setFromCamera(this.pointerNdc, this.camera)
+    if (!this.raycaster.ray.intersectPlane(this.groundPlane, this.hitPoint)) {
+      return null
+    }
+
+    const col = Math.round(this.hitPoint.x + (this.cols - 1) / 2)
+    const row = Math.round(this.hitPoint.z + (this.rows - 1) / 2)
+    if (row < 0 || row >= this.rows || col < 0 || col >= this.cols) {
+      return null
+    }
+    return { row, col }
+  }
+
+  private samePos(a: Pos, b: Pos): boolean {
+    return a.row === b.row && a.col === b.col
+  }
+
+  private applyCellAction(cell: Pos | null): void {
+    if (!cell || !this.dragMode || this.dragMode === 'orbit') return
+
+    if (this.dragMode === 'start') {
+      if (!this.samePos(cell, this.goal) && this.cells[this.indexOf(cell.row, cell.col)] !== CellType.Wall) {
+        this.start = cell
+        this.callbacks.onGridMutated()
+      }
+      return
+    }
+
+    if (this.dragMode === 'goal') {
+      if (!this.samePos(cell, this.start) && this.cells[this.indexOf(cell.row, cell.col)] !== CellType.Wall) {
+        this.goal = cell
+        this.callbacks.onGridMutated()
+      }
+      return
+    }
+
+    if (this.samePos(cell, this.start) || this.samePos(cell, this.goal)) return
+
+    const i = this.indexOf(cell.row, cell.col)
+    const nextVal = this.dragMode === 'erase' ? CellType.Empty : this.brush
+    if (this.cells[i] !== nextVal) {
+      this.cells[i] = nextVal
+      this.pulseBoost[i] = 0.22
+      this.callbacks.onGridMutated()
+    }
+  }
+
+  private bindEvents(): void {
+    this.canvas.addEventListener('contextmenu', (e) => e.preventDefault())
+
+    this.canvas.addEventListener('pointerdown', (e) => {
+      this.canvas.setPointerCapture(e.pointerId)
+      this.lastPointerX = e.clientX
+      this.lastPointerY = e.clientY
+
+      // Right-click, middle-click, or Shift+Left-click orbits the 3D camera
+      if (e.button === 2 || e.button === 1 || e.shiftKey) {
+        this.dragMode = 'orbit'
+        this.canvas.style.cursor = 'grabbing'
+        return
+      }
+
+      const cell = this.pickCell(e)
+      if (!cell) {
+        // Clicking empty studio background also orbits smoothly!
+        this.dragMode = 'orbit'
+        this.canvas.style.cursor = 'grabbing'
+        return
+      }
+
+      if (this.samePos(cell, this.start)) {
+        this.dragMode = 'start'
+      } else if (this.samePos(cell, this.goal)) {
+        this.dragMode = 'goal'
+      } else {
+        const cur = this.cells[this.indexOf(cell.row, cell.col)]
+        this.dragMode = cur === this.brush ? 'erase' : 'draw'
+        this.applyCellAction(cell)
+      }
+    })
+
+    this.canvas.addEventListener('pointermove', (e) => {
+      if (this.dragMode === 'orbit') {
+        const dx = e.clientX - this.lastPointerX
+        const dy = e.clientY - this.lastPointerY
+        this.lastPointerX = e.clientX
+        this.lastPointerY = e.clientY
+
+        this.targetTheta -= dx * 0.0065
+        this.targetPhi = THREE.MathUtils.clamp(this.targetPhi - dy * 0.0055, 0.04, 1.32)
+        this.cameraMode = this.targetPhi < 0.14 ? 'top' : 'iso'
+        return
+      }
+
+      const cell = this.pickCell(e)
+      this.hoverPos = cell
+      this.callbacks.onHoverCell?.(cell)
+
+      if (this.dragMode) {
+        this.applyCellAction(cell)
+      }
+    })
+
+    const endDrag = () => {
+      this.dragMode = null
+      this.canvas.style.cursor = 'crosshair'
+    }
+    this.canvas.addEventListener('pointerup', endDrag)
+    this.canvas.addEventListener('pointercancel', endDrag)
+    this.canvas.addEventListener('pointerleave', () => {
+      if (!this.dragMode) {
+        this.hoverPos = null
+        this.callbacks.onHoverCell?.(null)
+      }
+    })
+
+    this.canvas.addEventListener(
+      'wheel',
+      (e) => {
+        e.preventDefault()
+        this.targetRadius = THREE.MathUtils.clamp(this.targetRadius + e.deltaY * 0.025, 16, 68)
+      },
+      { passive: false },
+    )
+
+    window.addEventListener('resize', () => {
+      this.camera.aspect = window.innerWidth / Math.max(1, window.innerHeight)
+      this.camera.updateProjectionMatrix()
+      this.renderer.setSize(window.innerWidth, window.innerHeight, false)
+    })
+  }
+
+  public dispose(): void {
+    cancelAnimationFrame(this.loopId)
+    this.renderer.dispose()
+  }
+}

@@ -1,181 +1,101 @@
 <!DOCTYPE html>
-<html lang="id" class="dark">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Pathfinder — Blood WebAssembly Visualizer</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>pathfinder — blood wasm 3d</title>
+  <meta name="description" content="3D interactive pathfinding and maze visualizer powered by Blood compiled to WebAssembly." />
+  <meta name="theme-color" content="#1B1A18" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Schibsted+Grotesk:wght@600;700&display=swap"
+    rel="stylesheet"
+  />
 </head>
-<body class="min-h-screen bg-zinc-950 text-zinc-100 antialiased selection:bg-sky-500/30">
-  <div class="max-w-6xl mx-auto px-4 py-6 flex flex-col gap-4">
-    <!-- Header -->
-    <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-zinc-800/80">
-      <div>
-        <div class="flex flex-wrap items-center gap-2.5">
-          <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-white">
-            Pathfinder Visualizer
-          </h1>
-          <span
-            id="wasmBadge"
-            class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/25"
-          >
-            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-            Loading Blood WASM...
-          </span>
-        </div>
-        <p class="text-sm text-zinc-400 mt-1">
-          Visualisasi pencarian jalur &amp; labirin dengan core engine <span class="text-zinc-200 font-medium">Blood → WebAssembly</span> dan renderer <span class="text-zinc-200 font-medium">Canvas 2D</span>.
-        </p>
-      </div>
-      <div class="text-xs text-zinc-400 flex flex-wrap items-center gap-2">
-        <span class="px-2 py-1 rounded bg-zinc-900 border border-zinc-800 font-mono">Klik &amp; drag = Gambar</span>
-        <span class="px-2 py-1 rounded bg-zinc-900 border border-zinc-800 font-mono">Geser S / G = Pindah</span>
-      </div>
-    </header>
+<body>
+  <!-- Full-bleed 3D WebGL architectural stage -->
+  <canvas id="gl" aria-label="Interactive 3D pathfinding grid. Drag to draw walls or mud, drag empty space to orbit."></canvas>
 
-    <!-- Controls Toolbar -->
-    <section class="flex flex-col gap-2.5 p-3 rounded-xl bg-zinc-900/70 border border-zinc-800/90">
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <div class="flex flex-wrap items-center gap-2.5">
-          <label class="flex items-center gap-2 text-xs text-zinc-400">
-            <span>Algoritma</span>
-            <select
-              id="algoSelect"
-              class="px-3 py-1.5 rounded-lg bg-zinc-950 border border-zinc-700 text-zinc-100 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-sky-500/50"
-            >
-              <option value="3" selected>A* — Heuristic Search</option>
-              <option value="2">Dijkstra — Weighted Shortest</option>
-              <option value="0">BFS — Breadth-First Search</option>
-              <option value="1">DFS — Depth-First Search</option>
-            </select>
-          </label>
+  <!-- Subtle editorial hero stamp (non-blocking) -->
+  <section class="hud-stamp" aria-hidden="true">
+    <h1 class="display-title">pathfinder</h1>
+    <p id="algoCaption" class="stamp-caption">01 / MIN-HEAP + MANHATTAN HEURISTIC — OPTIMAL WEIGHTED PATH</p>
+  </section>
 
-          <!-- Brush Switcher -->
-          <div class="inline-flex rounded-lg border border-zinc-700 overflow-hidden text-xs" role="group" aria-label="Pilih Kuas">
-            <button
-              id="brushWallBtn"
-              type="button"
-              class="px-2.5 py-1.5 font-medium bg-slate-200 text-zinc-950 transition-colors cursor-pointer"
-            >
-              Tembok
-            </button>
-            <button
-              id="brushMudBtn"
-              type="button"
-              class="px-2.5 py-1.5 font-medium bg-zinc-950 text-zinc-400 hover:text-zinc-100 transition-colors cursor-pointer"
-            >
-              Lumpur (5×)
-            </button>
-          </div>
+  <!-- Fixed Editorial Top Header -->
+  <header class="hud-bar hud-top">
+    <div class="brand">
+      <span>PATHFINDER</span>
+      <span class="slash">/</span>
+      <span id="wasmBadge" class="muted">LOADING BLOOD WASM...</span>
+    </div>
 
-          <label class="flex items-center gap-2 text-xs text-zinc-400">
-            <span>Kecepatan</span>
-            <input
-              id="speedRange"
-              type="range"
-              min="1"
-              max="10"
-              value="6"
-              class="w-20 sm:w-24 accent-sky-400 cursor-pointer"
-            />
-          </label>
-        </div>
+    <nav class="algo-nav" aria-label="Algorithms">
+      <button type="button" class="algo-tab is-active" data-algo="3"><b>01</b> A*</button>
+      <button type="button" class="algo-tab" data-algo="2"><b>02</b> DIJKSTRA</button>
+      <button type="button" class="algo-tab" data-algo="0"><b>03</b> BFS</button>
+      <button type="button" class="algo-tab" data-algo="1"><b>04</b> DFS</button>
+    </nav>
 
-        <div class="flex flex-wrap items-center gap-2">
-          <button
-            id="runBtn"
-            type="button"
-            disabled
-            class="px-4 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 disabled:opacity-40 text-zinc-950 font-semibold text-xs transition-colors cursor-pointer"
-          >
-            ▶ Jalankan A*
-          </button>
-          <button
-            id="mazeBtn"
-            type="button"
-            disabled
-            class="px-3 py-1.5 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/30 disabled:opacity-40 text-indigo-300 border border-indigo-500/35 text-xs font-medium transition-colors cursor-pointer"
-          >
-            Labirin Acak
-          </button>
-          <button
-            id="clearPathBtn"
-            type="button"
-            class="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 text-xs font-medium transition-colors cursor-pointer"
-          >
-            Hapus Jejak
-          </button>
-          <button
-            id="resetBtn"
-            type="button"
-            class="px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border border-zinc-700 text-xs font-medium transition-colors cursor-pointer"
-          >
-            Reset Grid
-          </button>
-        </div>
-      </div>
+    <div class="top-actions">
+      <button id="viewBtn" type="button" class="hud-link" title="Switch 3D/2D camera (V)">ISO 3D</button>
+      <button id="mazeBtn" type="button" class="hud-link" disabled title="Generate Blood Maze (M)">MAZE</button>
+      <button id="runBtn" type="button" class="hud-cta" disabled title="Run algorithm (Space)">RUN A*</button>
+    </div>
+  </header>
 
-      <!-- Compact Algorithm Info Bar -->
-      <div id="algoDesc" class="text-xs text-zinc-400 pt-2 border-t border-zinc-800/80">
-        <span class="text-sky-400 font-semibold">A* (A-Star):</span> Memakai Min-Heap + heuristik Manhattan Distance. Dijamin menemukan jalur termurah (menghindari Lumpur 5×) sambil mengecek kotak paling sedikit.
-      </div>
-    </section>
+  <!-- Minimal Floating Tool Strip (bottom-left above footer) -->
+  <aside class="tool-dock" aria-label="Drawing tools">
+    <div class="dock-group" role="group" aria-label="Terrain brush">
+      <button id="brushWallBtn" type="button" class="dock-btn is-active">WALL</button>
+      <button id="brushMudBtn" type="button" class="dock-btn">MUD 5X</button>
+    </div>
 
-    <!-- Main Interactive Canvas -->
-    <main class="rounded-xl bg-zinc-900/50 border border-zinc-800 p-2 sm:p-3 overflow-hidden">
-      <div id="canvasHost" class="w-full">
-        <canvas
-          id="gridCanvas"
-          class="block mx-auto rounded-lg touch-none cursor-crosshair"
-        ></canvas>
-      </div>
-    </main>
+    <span class="dock-sep" aria-hidden="true"></span>
 
-    <!-- Telemetry & Legend Footer -->
-    <footer class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 p-3.5 rounded-xl bg-zinc-900/60 border border-zinc-800/80 text-xs">
-      <!-- Legend -->
-      <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-zinc-400">
-        <span class="inline-flex items-center gap-1.5">
-          <span class="w-3 h-3 rounded-sm bg-emerald-500 inline-block"></span>Start (S)
-        </span>
-        <span class="inline-flex items-center gap-1.5">
-          <span class="w-3 h-3 rounded-sm bg-rose-500 inline-block"></span>Goal (G)
-        </span>
-        <span class="inline-flex items-center gap-1.5">
-          <span class="w-3 h-3 rounded-sm bg-slate-300 inline-block"></span>Tembok
-        </span>
-        <span class="inline-flex items-center gap-1.5">
-          <span class="w-3 h-3 rounded-sm bg-amber-900 border border-amber-500/40 inline-block"></span>Lumpur (5×)
-        </span>
-        <span class="inline-flex items-center gap-1.5">
-          <span class="w-3 h-3 rounded-sm bg-sky-400/60 inline-block"></span>Dijelajahi
-        </span>
-        <span class="inline-flex items-center gap-1.5">
-          <span class="w-3 h-3 rounded-sm bg-amber-400 inline-block"></span>Jalur
-        </span>
-      </div>
+    <label class="dock-speed">
+      <span>SPD</span>
+      <input id="speedRange" type="range" min="1" max="10" value="6" />
+    </label>
 
-      <!-- Metrics -->
-      <div class="flex flex-wrap items-center gap-4 font-mono tabular-nums text-zinc-200">
-        <div>
-          <span class="text-zinc-500 font-sans mr-1">Dicek:</span>
-          <span id="statVisited">0</span>
-        </div>
-        <div>
-          <span class="text-zinc-500 font-sans mr-1">Langkah:</span>
-          <span id="statPath">0</span>
-        </div>
-        <div>
-          <span class="text-zinc-500 font-sans mr-1">Total Cost:</span>
-          <span id="statCost" class="text-amber-400">0</span>
-        </div>
-        <div>
-          <span class="text-zinc-500 font-sans mr-1">Blood WASM:</span>
-          <span id="statTime" class="text-emerald-400">-</span>
-        </div>
-        <div id="statStatus" class="font-sans text-zinc-400">Siap</div>
-      </div>
-    </footer>
+    <span class="dock-sep" aria-hidden="true"></span>
+
+    <button id="clearPathBtn" type="button" class="dock-btn" title="Clear search overlay (C)">CLEAR</button>
+    <button id="resetBtn" type="button" class="dock-btn" title="Reset grid">RESET</button>
+  </aside>
+
+  <!-- Subtle Hovered Cell Coordinate Readout (bottom-right above footer) -->
+  <div id="cellReadout" class="cell-readout" aria-hidden="true">
+    LEFT-DRAG DRAW · DRAG VOID TO ORBIT · SCROLL ZOOM
   </div>
+
+  <!-- Fixed Editorial Bottom Status Bar -->
+  <footer class="hud-bar hud-bottom">
+    <div class="telemetry">
+      <span class="index-tag">(01)</span>
+      <span>VISITED <strong id="statVisited">000</strong></span>
+      <span class="dot">·</span>
+      <span>STEPS <strong id="statPath">000</strong></span>
+      <span class="dot">·</span>
+      <span>COST <strong id="statCost" class="amber">000</strong></span>
+    </div>
+
+    <div class="status-center">
+      <span id="statStatus">READY</span>
+      <span class="dot">·</span>
+      <span>WASM <strong id="statTime" class="amber">—</strong></span>
+    </div>
+
+    <div class="legend" aria-label="Legend">
+      <span class="lg"><i style="background:#34D399"></i>S</span>
+      <span class="lg"><i style="background:#F0544F"></i>G</span>
+      <span class="lg"><i style="background:#E8E6DF"></i>WALL</span>
+      <span class="lg"><i style="background:#6D421F"></i>MUD</span>
+      <span class="lg"><i style="background:#3A5260"></i>SCAN</span>
+      <span class="lg"><i style="background:#FFBA19"></i>PATH</span>
+    </div>
+  </footer>
 
   <script type="module" src="/src/main.ts"></script>
 </body>
