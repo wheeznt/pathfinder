@@ -1,105 +1,30 @@
 import './style.css'
 import { ALL_ALGO_ORDER, AlgoId, CellType, PathfinderEngine, PresetId, type Pos } from './wasm/bridge'
 import { Board3D } from './renderer/board3d'
+import {
+  ALGO_COPY,
+  PRESET_LABELS,
+  applyDomTranslations,
+  getSavedLang,
+  saveLang,
+  t,
+  type Lang,
+} from './i18n'
 
 // Odd dimensions (35 x 19) ensure crisp symmetric walls for Recursive Backtracker mazes
 const GRID_COLS = 35
 const GRID_ROWS = 19
 
-interface AlgoSpec {
-  code: string
-  shortName: string
-  fullName: string
-  tag: string
-  caption: string
-}
-
-const ALGO_SPECS: Record<AlgoId, AlgoSpec> = {
-  [AlgoId.AStar]: {
-    code: '01',
-    shortName: 'A*',
-    fullName: 'A* (A-STAR)',
-    tag: 'WEIGHTED OPTIMAL · MIN-HEAP + H',
-    caption: '01 / MIN-HEAP + MANHATTAN (F = G + H) — OPTIMAL WEIGHTED PATH',
-  },
-  [AlgoId.WeightedAStar]: {
-    code: '02',
-    shortName: 'W-A*',
-    fullName: 'WEIGHTED A*',
-    tag: 'FAST · F = G + 2.5H',
-    caption: '02 / INFLATED HEURISTIC (F = G + 2.5H) — LASER-FOCUSED FAST SEARCH',
-  },
-  [AlgoId.BiAStar]: {
-    code: '03',
-    shortName: 'BI-A*',
-    fullName: 'BIDIRECTIONAL A*',
-    tag: 'WEIGHTED OPTIMAL · DUAL HEAPS',
-    caption: '03 / DUAL GUIDED MIN-HEAPS — CONVERGING OPTIMAL WEIGHTED SEARCH',
-  },
-  [AlgoId.Dijkstra]: {
-    code: '04',
-    shortName: 'DIJKSTRA',
-    fullName: 'DIJKSTRA',
-    tag: 'WEIGHTED OPTIMAL · UNIFORM',
-    caption: '04 / BINARY MIN-HEAP (F = G) — UNIFORM WEIGHTED FRONTIER (AVOIDS MUD 5X)',
-  },
-  [AlgoId.SPFA]: {
-    code: '05',
-    shortName: 'SPFA',
-    fullName: 'SPFA (BELLMAN-FORD)',
-    tag: 'WEIGHTED OPTIMAL · RELAXATION',
-    caption: '05 / QUEUE-ACCELERATED BELLMAN-FORD — OPTIMAL EDGE RELAXATION WAVE',
-  },
-  [AlgoId.BiBFS]: {
-    code: '06',
-    shortName: 'BI-BFS',
-    fullName: 'BIDIRECTIONAL BFS',
-    tag: 'UNWEIGHTED OPTIMAL · DUAL QUEUE',
-    caption: '06 / DUAL LAYER-BY-LAYER QUEUES — SHORTEST HOPS, HALF THE SCAN',
-  },
-  [AlgoId.BFS]: {
-    code: '07',
-    shortName: 'BFS',
-    fullName: 'BREADTH-FIRST (BFS)',
-    tag: 'UNWEIGHTED OPTIMAL · FIFO QUEUE',
-    caption: '07 / FIFO QUEUE — SHORTEST UNWEIGHTED HOPS (IGNORES MUD 5X)',
-  },
-  [AlgoId.Greedy]: {
-    code: '08',
-    shortName: 'GREEDY',
-    fullName: 'GREEDY BEST-FIRST',
-    tag: 'FAST · HEURISTIC ONLY',
-    caption: '08 / HEURISTIC-ONLY MIN-HEAP (F = H) — FAST PROBE, NON-OPTIMAL',
-  },
-  [AlgoId.Beam]: {
-    code: '09',
-    shortName: 'BEAM',
-    fullName: 'BEAM SEARCH (K=12)',
-    tag: 'MEMORY-CAPPED · TOP 12 WAVE',
-    caption: '09 / BOUNDED FRONTIER (K = 12) — NARROW SPOTLIGHT SEARCH, CAN DEAD-END',
-  },
-  [AlgoId.DFS]: {
-    code: '10',
-    shortName: 'DFS',
-    fullName: 'DEPTH-FIRST (DFS)',
-    tag: 'UNINFORMED · LIFO STACK',
-    caption: '10 / LIFO STACK — DEEP CORRIDOR EXPLORATION (NON-OPTIMAL PATH)',
-  },
-}
-
-const PRESET_META: Record<PresetId, { label: string; start: Pos; goal: Pos }> = {
+const PRESET_SPAWNS: Record<PresetId, { start: Pos; goal: Pos }> = {
   [PresetId.Swamp]: {
-    label: 'WEIGHTED SWAMP',
     start: { row: 9, col: 1 },
     goal: { row: 9, col: GRID_COLS - 2 },
   },
   [PresetId.Spiral]: {
-    label: 'ARCHITECTURAL SPIRAL',
     start: { row: 9, col: 1 },
     goal: { row: 9, col: Math.floor(GRID_COLS / 2) },
   },
   [PresetId.Rooms]: {
-    label: 'CHOKEPOINT ROOMS',
     start: { row: 2, col: 2 },
     goal: { row: GRID_ROWS - 3, col: GRID_COLS - 3 },
   },
@@ -138,6 +63,7 @@ async function bootstrap(): Promise<void> {
   const landChaseBottomBtn = mustEl<HTMLButtonElement>('landChaseBottomBtn')
   const backHomeBtn = mustEl<HTMLButtonElement>('backHomeBtn')
   const tryAlgoBtns = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-try-algo]'))
+  const langBtns = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-lang]'))
 
   // Studio HUD elements
   const heroTitle = mustEl<HTMLHeadingElement>('heroTitle')
@@ -203,6 +129,7 @@ async function bootstrap(): Promise<void> {
 
   const presetBtns = Array.from(document.querySelectorAll<HTMLButtonElement>('.preset-btn'))
 
+  let lang: Lang = getSavedLang()
   let appMode: 'landing' | 'studio' = 'landing'
   let selectedAlgo: AlgoId = AlgoId.AStar
   let guideStep = 0
@@ -225,6 +152,10 @@ async function bootstrap(): Promise<void> {
   let hunterMudDelay = 0
   let playerMoveCooldownUntil = 0
 
+  function algoSpec(id: AlgoId) {
+    return ALGO_COPY[lang][id]
+  }
+
   function closeAlgoMenu(): void {
     algoMenu.hidden = true
     algoMenuBtn.setAttribute('aria-expanded', 'false')
@@ -233,7 +164,7 @@ async function bootstrap(): Promise<void> {
   function buildAlgoMenu(): void {
     algoMenu.innerHTML = ''
     for (const id of ALL_ALGO_ORDER) {
-      const spec = ALGO_SPECS[id]
+      const spec = algoSpec(id)
       const btn = document.createElement('button')
       btn.type = 'button'
       btn.className = 'algo-opt'
@@ -251,9 +182,11 @@ async function bootstrap(): Promise<void> {
   }
 
   function syncAlgoUI(): void {
-    const spec = ALGO_SPECS[selectedAlgo]
+    const spec = algoSpec(selectedAlgo)
     algoMenuLabel.innerHTML = `<b>${spec.code}</b> ${spec.fullName}`
-    if (!chaseActive) {
+    if (chaseActive) {
+      algoCaption.textContent = t(lang, 'chase.caption')
+    } else {
       algoCaption.textContent = spec.caption
     }
     const items = algoMenu.querySelectorAll<HTMLButtonElement>('.algo-opt')
@@ -261,8 +194,38 @@ async function bootstrap(): Promise<void> {
       item.classList.toggle('is-active', Number(item.dataset.algoId) === selectedAlgo)
     }
     if (!isRunning) {
-      runBtn.textContent = `RUN ${spec.shortName}`
+      runBtn.textContent = `${t(lang, 'dyn.runPrefix')} ${spec.shortName}`
       runBtn.classList.remove('is-stop')
+    }
+  }
+
+  function syncChaseGuideButtons(): void {
+    chaseGuideStartBtn.textContent = t(lang, chaseStarted ? 'cg.resume' : 'cg.start')
+    chaseGuideCancelBtn.textContent = t(lang, chaseStarted ? 'cg.close' : 'cg.exit')
+    chaseGuideSkipBtn.textContent = t(lang, chaseStarted ? 'cg.resumeEsc' : 'cg.exitEsc')
+  }
+
+  function setLanguage(next: Lang): void {
+    lang = next
+    saveLang(lang)
+    applyDomTranslations(lang)
+
+    for (const btn of langBtns) {
+      btn.classList.toggle('is-active', btn.dataset.lang === lang)
+    }
+
+    buildAlgoMenu()
+    syncAlgoUI()
+    renderGuideStep()
+    syncChaseGuideButtons()
+
+    chaseBtn.textContent = t(lang, chaseActive ? 'studio.exitPlay' : 'studio.play')
+    cellReadout.textContent = t(lang, chaseActive ? 'studio.hintChase' : 'studio.hintIdle')
+    if (!isRunning && !chaseActive) {
+      statStatus.textContent = t(lang, 'dyn.ready')
+    }
+    if (!comparePanel.hidden) {
+      refreshCompareTable()
     }
   }
 
@@ -278,7 +241,7 @@ async function bootstrap(): Promise<void> {
       rafId = null
     }
     isRunning = false
-    runBtn.textContent = `RUN ${ALGO_SPECS[selectedAlgo].shortName}`
+    runBtn.textContent = `${t(lang, 'dyn.runPrefix')} ${algoSpec(selectedAlgo).shortName}`
     runBtn.classList.remove('is-stop')
   }
 
@@ -295,7 +258,7 @@ async function bootstrap(): Promise<void> {
     statPath.textContent = '000'
     statCost.textContent = '000'
     statTime.textContent = '—'
-    statStatus.textContent = 'READY'
+    statStatus.textContent = t(lang, 'dyn.ready')
   }
 
   const board = new Board3D(canvasEl, GRID_COLS, GRID_ROWS, {
@@ -308,22 +271,22 @@ async function bootstrap(): Promise<void> {
     onHoverCell: (pos) => {
       if (appMode !== 'studio' || chaseActive) return
       if (!pos) {
-        cellReadout.textContent = 'LEFT-DRAG DRAW · DRAG VOID TO ORBIT · SCROLL ZOOM'
+        cellReadout.textContent = t(lang, 'studio.hintIdle')
         return
       }
       const r = pad2(pos.row)
       const c = pad2(pos.col)
-      let tag = 'FLOOR'
+      let tag = t(lang, 'dyn.floor')
       if (pos.row === board.start.row && pos.col === board.start.col) {
-        tag = 'START NODE'
+        tag = t(lang, 'dyn.startNode')
       } else if (pos.row === board.goal.row && pos.col === board.goal.col) {
-        tag = 'GOAL NODE'
+        tag = t(lang, 'dyn.goalNode')
       } else {
         const cell = board.cells[board.indexOf(pos.row, pos.col)]
-        if (cell === CellType.Wall) tag = 'WALL BLOCK'
-        else if (cell === CellType.Mud) tag = 'MUD 5X COST'
+        if (cell === CellType.Wall) tag = t(lang, 'dyn.wallBlock')
+        else if (cell === CellType.Mud) tag = t(lang, 'dyn.mudCost')
       }
-      cellReadout.textContent = `CELL [R${r} · C${c}] — ${tag}`
+      cellReadout.textContent = `${t(lang, 'dyn.cell')} [R${r} · C${c}] — ${tag}`
     },
   })
 
@@ -337,7 +300,6 @@ async function bootstrap(): Promise<void> {
 
   window.addEventListener('scroll', syncScrollParallax, { passive: true })
 
-  // Live ambient 3D showcase alternating maps & algorithms behind the landing page
   const AMBIENT_ALGOS: readonly AlgoId[] = [AlgoId.BiAStar, AlgoId.AStar, AlgoId.BiBFS, AlgoId.Dijkstra]
 
   function runAmbientShowcaseCycle(): void {
@@ -353,10 +315,10 @@ async function bootstrap(): Promise<void> {
       board.applyMapCells(cells, { row: 1, col: 1 }, { row: board.rows - 2, col: board.cols - 2 })
     } else if (pick === 1) {
       const { cells } = engine.generatePreset(PresetId.Swamp, board.cols, board.rows)
-      board.applyMapCells(cells, PRESET_META[PresetId.Swamp].start, PRESET_META[PresetId.Swamp].goal)
+      board.applyMapCells(cells, PRESET_SPAWNS[PresetId.Swamp].start, PRESET_SPAWNS[PresetId.Swamp].goal)
     } else {
       const { cells } = engine.generatePreset(PresetId.Rooms, board.cols, board.rows)
-      board.applyMapCells(cells, PRESET_META[PresetId.Rooms].start, PRESET_META[PresetId.Rooms].goal)
+      board.applyMapCells(cells, PRESET_SPAWNS[PresetId.Rooms].start, PRESET_SPAWNS[PresetId.Rooms].goal)
     }
 
     const res = engine.solve(
@@ -414,7 +376,7 @@ async function bootstrap(): Promise<void> {
     }
     guideCounter.textContent = `${pad2(guideStep + 1)} / ${pad2(totalSteps)}`
     guidePrevBtn.disabled = guideStep === 0
-    guideNextBtn.textContent = guideStep === totalSteps - 1 ? 'START STUDIO →' : 'NEXT →'
+    guideNextBtn.textContent = t(lang, guideStep === totalSteps - 1 ? 'g.start' : 'g.next')
   }
 
   function openGuide(step = 0): void {
@@ -534,7 +496,7 @@ async function bootstrap(): Promise<void> {
 
     compareBody.innerHTML = ''
     for (const row of rows) {
-      const spec = ALGO_SPECS[row.algoId]
+      const spec = algoSpec(row.algoId)
       const tr = document.createElement('tr')
       if (row.algoId === selectedAlgo) tr.classList.add('is-selected')
 
@@ -551,7 +513,7 @@ async function bootstrap(): Promise<void> {
           </span>
         </td>
         <td>${row.found ? pad3(row.steps) : '—'}</td>
-        <td class="${isBestCost ? 'amber' : ''}">${row.found ? pad3(row.totalCost) : 'NO PATH'}</td>
+        <td class="${isBestCost ? 'amber' : ''}">${row.found ? pad3(row.totalCost) : t(lang, 'cmp.noPath')}</td>
         <td class="muted">${formatMs(row.computeMs)}</td>
       `
       tr.addEventListener('click', () => {
@@ -628,7 +590,7 @@ async function bootstrap(): Promise<void> {
     chaseBestEl.textContent = pad2(chaseBest)
     finalScoreEl.textContent = pad2(chaseScore)
     finalBestEl.textContent = pad2(chaseBest)
-    statStatus.textContent = 'INTERCEPTED'
+    statStatus.textContent = t(lang, 'dyn.intercepted')
     chaseOverlay.hidden = false
   }
 
@@ -665,12 +627,10 @@ async function bootstrap(): Promise<void> {
       chaseTimer = null
     }
     chaseGuideDontShow.checked = localStorage.getItem(CHASE_GUIDE_HIDE_KEY) === '1'
-    chaseGuideStartBtn.textContent = chaseStarted ? 'RESUME CHASE →' : 'START CHASE →'
-    chaseGuideCancelBtn.textContent = chaseStarted ? 'CLOSE' : 'EXIT'
-    chaseGuideSkipBtn.textContent = chaseStarted ? 'RESUME [ESC]' : 'EXIT [ESC]'
+    syncChaseGuideButtons()
     chaseGuideBackdrop.hidden = false
     guideBtn.classList.add('is-on')
-    statStatus.textContent = 'BRIEFING'
+    statStatus.textContent = t(lang, 'dyn.briefing')
   }
 
   function persistChaseGuideOptOut(): void {
@@ -687,7 +647,7 @@ async function bootstrap(): Promise<void> {
     guideBtn.classList.remove('is-on')
     chaseStarted = true
     if (!chaseCaught && chaseTimer === null) {
-      statStatus.textContent = 'HUNTING'
+      statStatus.textContent = t(lang, 'dyn.hunting')
       chaseTimer = window.setInterval(stepHunterAI, 430)
     }
   }
@@ -716,7 +676,7 @@ async function bootstrap(): Promise<void> {
       !board.isWalkable(board.goal.row, board.goal.col)
     ) {
       const { cells } = engine.generatePreset(PresetId.Rooms, board.cols, board.rows)
-      board.applyMapCells(cells, PRESET_META[PresetId.Rooms].start, PRESET_META[PresetId.Rooms].goal)
+      board.applyMapCells(cells, PRESET_SPAWNS[PresetId.Rooms].start, PRESET_SPAWNS[PresetId.Rooms].goal)
     }
 
     board.editingLocked = true
@@ -725,19 +685,19 @@ async function bootstrap(): Promise<void> {
     updateHunterPathDisplay()
 
     heroTitle.textContent = 'chase'
-    algoCaption.textContent = 'LIVE A* PURSUIT — DODGE THE RED HUNTER, COLLECT AMBER NODES'
+    algoCaption.textContent = t(lang, 'chase.caption')
     algoPicker.hidden = true
     toolDock.hidden = true
     chaseDock.hidden = false
     chaseOverlay.hidden = true
     runBtn.disabled = true
     compareBtn.disabled = true
-    chaseBtn.textContent = 'EXIT PLAY'
+    chaseBtn.textContent = t(lang, 'studio.exitPlay')
     chaseBtn.classList.add('is-chase')
 
     chaseScoreEl.textContent = pad2(chaseScore)
     chaseBestEl.textContent = pad2(chaseBest)
-    cellReadout.textContent = 'WASD / ARROWS MOVE · DRAG TO ORBIT · MUD SLOWS BOTH SIDES'
+    cellReadout.textContent = t(lang, 'studio.hintChase')
 
     if (skipBriefing || localStorage.getItem(CHASE_GUIDE_HIDE_KEY) === '1') {
       beginChaseLoop()
@@ -770,12 +730,12 @@ async function bootstrap(): Promise<void> {
     chaseOverlay.hidden = true
     runBtn.disabled = false
     compareBtn.disabled = false
-    chaseBtn.textContent = 'PLAY'
+    chaseBtn.textContent = t(lang, 'studio.play')
     chaseBtn.classList.remove('is-chase')
 
     resetStats()
     syncAlgoUI()
-    cellReadout.textContent = 'LEFT-DRAG DRAW · DRAG VOID TO ORBIT · SCROLL ZOOM'
+    cellReadout.textContent = t(lang, 'studio.hintIdle')
   }
 
   function movePlayer(dr: number, dc: number): void {
@@ -816,7 +776,7 @@ async function bootstrap(): Promise<void> {
     closeAlgoMenu()
     if (isRunning) {
       stopAnimation()
-      statStatus.textContent = 'PAUSED'
+      statStatus.textContent = t(lang, 'dyn.paused')
       return
     }
 
@@ -835,9 +795,9 @@ async function bootstrap(): Promise<void> {
     statCost.textContent = '000'
 
     isRunning = true
-    runBtn.textContent = 'STOP'
+    runBtn.textContent = t(lang, 'dyn.stop')
     runBtn.classList.add('is-stop')
-    statStatus.textContent = `SCANNING ${ALGO_SPECS[algo].shortName}`
+    statStatus.textContent = `${t(lang, 'dyn.scanning')} ${algoSpec(algo).shortName}`
 
     let vi = 0
     let pi = 0
@@ -857,11 +817,11 @@ async function bootstrap(): Promise<void> {
           board.clearFrontier()
           if (!result.found) {
             stopAnimation()
-            statStatus.textContent = 'NO PATH'
+            statStatus.textContent = t(lang, 'dyn.noPath')
             return
           }
           phase = 'path'
-          statStatus.textContent = 'TRACING ROUTE'
+          statStatus.textContent = t(lang, 'dyn.tracing')
         }
         rafId = requestAnimationFrame(tick)
       } else {
@@ -874,7 +834,7 @@ async function bootstrap(): Promise<void> {
         if (pi >= result.path.length) {
           statCost.textContent = pad3(result.totalCost)
           stopAnimation()
-          statStatus.textContent = 'COMPLETE'
+          statStatus.textContent = t(lang, 'dyn.complete')
           return
         }
         rafId = requestAnimationFrame(tick)
@@ -891,24 +851,31 @@ async function bootstrap(): Promise<void> {
     board.applyMapCells(cells, { row: 1, col: 1 }, { row: board.rows - 2, col: board.cols - 2 })
     resetStats()
     statTime.textContent = formatMs(computeMs)
-    statStatus.textContent = 'MAZE GENERATED'
+    statStatus.textContent = t(lang, 'dyn.mazeReady')
     if (!comparePanel.hidden) refreshCompareTable()
   }
 
   function loadPreset(presetId: PresetId): void {
     if (!engine || chaseActive) return
     stopAnimation()
-    const meta = PRESET_META[presetId]
+    const spawn = PRESET_SPAWNS[presetId]
     const { cells, computeMs } = engine.generatePreset(presetId, board.cols, board.rows)
-    board.applyMapCells(cells, meta.start, meta.goal)
+    board.applyMapCells(cells, spawn.start, spawn.goal)
     resetStats()
     statTime.textContent = formatMs(computeMs)
-    statStatus.textContent = meta.label
+    statStatus.textContent = PRESET_LABELS[lang][presetId]
     if (!comparePanel.hidden) refreshCompareTable()
   }
 
-  buildAlgoMenu()
-  syncAlgoUI()
+  // Initialize language & menus
+  setLanguage(lang)
+
+  for (const btn of langBtns) {
+    btn.addEventListener('click', () => {
+      const target = btn.dataset.lang === 'id' ? 'id' : 'en'
+      setLanguage(target)
+    })
+  }
 
   // Load Blood WebAssembly engine
   try {

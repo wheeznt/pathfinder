@@ -29,11 +29,15 @@
       </a>
 
       <nav class="land-nav" aria-label="Landing sections">
-        <a href="#intro">INTRO</a>
-        <a href="#algorithms">ALGORITHMS</a>
-        <a href="#architecture">UNDER THE HOOD</a>
+        <a href="#intro" data-i18n="nav.intro">INTRO</a>
+        <a href="#algorithms" data-i18n="nav.algorithms">ALGORITHMS</a>
+        <a href="#architecture" data-i18n="nav.hood">UNDER THE HOOD</a>
         <a href="https://github.com/wheeznt/pathfinder" target="_blank" rel="noreferrer">GITHUB ↗</a>
-        <button id="landLaunchTopBtn" type="button" class="hud-cta">LAUNCH STUDIO</button>
+        <div class="lang-switch" role="group" aria-label="Language">
+          <button type="button" class="lang-btn is-active" data-lang="en">EN</button>
+          <button type="button" class="lang-btn" data-lang="id">ID</button>
+        </div>
+        <button id="landLaunchTopBtn" type="button" class="hud-cta" data-i18n="nav.launch">LAUNCH STUDIO</button>
       </nav>
     </header>
 
@@ -45,100 +49,100 @@
 
       <div class="hero-bottom">
         <div class="hero-copy-block">
-          <p class="hero-copy">
+          <p class="hero-copy" data-i18n-html="hero.copy">
             Ten pathfinding algorithms. One interactive 3D grid.<br />
             Draw walls, drop weighted terrain, and watch how each search strategy finds its way.
           </p>
           <div class="hero-actions">
-            <button id="landLaunchBtn" type="button" class="hud-cta hud-cta-lg">LAUNCH 3D STUDIO</button>
-            <button id="landChaseBtn" type="button" class="hud-outline-lg">PLAY A* CHASE</button>
+            <button id="landLaunchBtn" type="button" class="hud-cta hud-cta-lg" data-i18n="hero.ctaStudio">LAUNCH 3D STUDIO</button>
+            <button id="landChaseBtn" type="button" class="hud-outline-lg" data-i18n="hero.ctaChase">PLAY A* CHASE</button>
           </div>
         </div>
       </div>
 
       <div class="hero-meta">
-        <span>(01) LIVE 3D PATHFINDING STAGE</span>
-        <span class="muted">SCROLL TO EXPLORE ↓</span>
-        <span class="muted">10 ALGORITHMS · ENGINE: BLOOD WASM</span>
+        <span data-i18n="hero.metaLeft">(01) LIVE 3D PATHFINDING STAGE</span>
+        <span class="muted" data-i18n="hero.metaMid">SCROLL TO EXPLORE ↓</span>
+        <span class="muted" data-i18n="hero.metaRight">10 ALGORITHMS · ENGINE: BLOOD WASM</span>
       </div>
     </section>
 
     <!-- 02 / ALGORITHMS INDEX -->
     <section id="algorithms" class="land-section land-dark-veil">
       <div class="land-inner">
-        <p class="sec-kicker">(02) / ALGORITHM CATALOGUE</p>
-        <h2 class="sec-title">Ten algorithms.<br />Ten ways to search.</h2>
+        <p class="sec-kicker" data-i18n="sec2.kicker">(02) / ALGORITHM CATALOGUE</p>
+        <h2 class="sec-title" data-i18n-html="sec2.title">Ten algorithms.<br />Ten ways to search.</h2>
 
         <div class="algo-index">
           <div class="algo-row">
             <span class="ar-code">01</span>
             <span class="ar-name">A* (A-Star)</span>
             <span class="ar-struct">MIN-HEAP · F = G + H</span>
-            <span class="ar-opt amber">WEIGHTED OPTIMAL</span>
-            <button type="button" class="ar-try" data-try-algo="3">VISUALIZE →</button>
+            <span class="ar-opt amber" data-i18n="sec2.optWeighted">WEIGHTED OPTIMAL</span>
+            <button type="button" class="ar-try" data-try-algo="3" data-i18n="sec2.try">VISUALIZE →</button>
           </div>
           <div class="algo-row">
             <span class="ar-code">02</span>
             <span class="ar-name">Weighted A*</span>
             <span class="ar-struct">MIN-HEAP · F = G + 2.5H</span>
-            <span class="ar-opt">FAST · NEAR-OPTIMAL</span>
-            <button type="button" class="ar-try" data-try-algo="6">VISUALIZE →</button>
+            <span class="ar-opt" data-i18n="sec2.optFastNear">FAST · NEAR-OPTIMAL</span>
+            <button type="button" class="ar-try" data-try-algo="6" data-i18n="sec2.try">VISUALIZE →</button>
           </div>
           <div class="algo-row">
             <span class="ar-code">03</span>
             <span class="ar-name">Bidirectional A*</span>
             <span class="ar-struct">DUAL GUIDED MIN-HEAPS</span>
-            <span class="ar-opt amber">WEIGHTED OPTIMAL</span>
-            <button type="button" class="ar-try" data-try-algo="7">VISUALIZE →</button>
+            <span class="ar-opt amber" data-i18n="sec2.optWeighted">WEIGHTED OPTIMAL</span>
+            <button type="button" class="ar-try" data-try-algo="7" data-i18n="sec2.try">VISUALIZE →</button>
           </div>
           <div class="algo-row">
             <span class="ar-code">04</span>
             <span class="ar-name">Dijkstra</span>
             <span class="ar-struct">BINARY MIN-HEAP · F = G</span>
-            <span class="ar-opt amber">WEIGHTED OPTIMAL</span>
-            <button type="button" class="ar-try" data-try-algo="2">VISUALIZE →</button>
+            <span class="ar-opt amber" data-i18n="sec2.optWeighted">WEIGHTED OPTIMAL</span>
+            <button type="button" class="ar-try" data-try-algo="2" data-i18n="sec2.try">VISUALIZE →</button>
           </div>
           <div class="algo-row">
             <span class="ar-code">05</span>
             <span class="ar-name">SPFA (Bellman-Ford)</span>
             <span class="ar-struct">QUEUE EDGE RELAXATION</span>
-            <span class="ar-opt amber">WEIGHTED OPTIMAL</span>
-            <button type="button" class="ar-try" data-try-algo="9">VISUALIZE →</button>
+            <span class="ar-opt amber" data-i18n="sec2.optWeighted">WEIGHTED OPTIMAL</span>
+            <button type="button" class="ar-try" data-try-algo="9" data-i18n="sec2.try">VISUALIZE →</button>
           </div>
           <div class="algo-row">
             <span class="ar-code">06</span>
             <span class="ar-name">Bidirectional BFS</span>
             <span class="ar-struct">DUAL LAYER QUEUES</span>
-            <span class="ar-opt">UNWEIGHTED OPTIMAL</span>
-            <button type="button" class="ar-try" data-try-algo="5">VISUALIZE →</button>
+            <span class="ar-opt" data-i18n="sec2.optUnweighted">UNWEIGHTED OPTIMAL</span>
+            <button type="button" class="ar-try" data-try-algo="5" data-i18n="sec2.try">VISUALIZE →</button>
           </div>
           <div class="algo-row">
             <span class="ar-code">07</span>
             <span class="ar-name">Breadth-First (BFS)</span>
             <span class="ar-struct">FIFO QUEUE</span>
-            <span class="ar-opt">UNWEIGHTED OPTIMAL</span>
-            <button type="button" class="ar-try" data-try-algo="0">VISUALIZE →</button>
+            <span class="ar-opt" data-i18n="sec2.optUnweighted">UNWEIGHTED OPTIMAL</span>
+            <button type="button" class="ar-try" data-try-algo="0" data-i18n="sec2.try">VISUALIZE →</button>
           </div>
           <div class="algo-row">
             <span class="ar-code">08</span>
             <span class="ar-name">Greedy Best-First</span>
             <span class="ar-struct">HEURISTIC-ONLY MIN-HEAP</span>
-            <span class="ar-opt muted">FAST · NON-OPTIMAL</span>
-            <button type="button" class="ar-try" data-try-algo="4">VISUALIZE →</button>
+            <span class="ar-opt muted" data-i18n="sec2.optFastNon">FAST · NON-OPTIMAL</span>
+            <button type="button" class="ar-try" data-try-algo="4" data-i18n="sec2.try">VISUALIZE →</button>
           </div>
           <div class="algo-row">
             <span class="ar-code">09</span>
             <span class="ar-name">Beam Search</span>
             <span class="ar-struct">BOUNDED FRONTIER (K = 12)</span>
-            <span class="ar-opt muted">MEMORY-CAPPED</span>
-            <button type="button" class="ar-try" data-try-algo="8">VISUALIZE →</button>
+            <span class="ar-opt muted" data-i18n="sec2.optMem">MEMORY-CAPPED</span>
+            <button type="button" class="ar-try" data-try-algo="8" data-i18n="sec2.try">VISUALIZE →</button>
           </div>
           <div class="algo-row">
             <span class="ar-code">10</span>
             <span class="ar-name">Depth-First (DFS)</span>
             <span class="ar-struct">LIFO STACK</span>
-            <span class="ar-opt muted">CORRIDOR PROBE</span>
-            <button type="button" class="ar-try" data-try-algo="1">VISUALIZE →</button>
+            <span class="ar-opt muted" data-i18n="sec2.optProbe">CORRIDOR PROBE</span>
+            <button type="button" class="ar-try" data-try-algo="1" data-i18n="sec2.try">VISUALIZE →</button>
           </div>
         </div>
       </div>
@@ -147,31 +151,31 @@
     <!-- 03 / UNDER THE HOOD (Warm Paper Contrast Band) -->
     <section id="architecture" class="land-section land-paper">
       <div class="land-inner">
-        <p class="sec-kicker">(03) / VISUALIZATION &amp; ENGINE</p>
-        <h2 class="sec-title">Visualized in 3D.<br />Powered by Blood.</h2>
+        <p class="sec-kicker" data-i18n="sec3.kicker">(03) / VISUALIZATION &amp; ENGINE</p>
+        <h2 class="sec-title" data-i18n-html="sec3.title">Visualized in 3D.<br />Powered by Blood.</h2>
         <hr class="paper-rule" />
 
         <div class="metrics-grid">
           <div class="metric-item">
-            <div class="metric-val">10 ALGOS</div>
-            <div class="metric-label">WEIGHTED, UNWEIGHTED, BIDIRECTIONAL &amp; BOUNDED SEARCH</div>
+            <div class="metric-val" data-i18n="sec3.m1Val">10 ALGOS</div>
+            <div class="metric-label" data-i18n="sec3.m1Lbl">WEIGHTED, UNWEIGHTED, BIDIRECTIONAL &amp; BOUNDED SEARCH</div>
           </div>
           <div class="metric-item">
             <div class="metric-val">&lt; 0.1 MS</div>
-            <div class="metric-label">AVERAGE 665-CELL SEARCH TIME IN WEBASSEMBLY</div>
+            <div class="metric-label" data-i18n="sec3.m2Lbl">AVERAGE 665-CELL SEARCH TIME IN WEBASSEMBLY</div>
           </div>
           <div class="metric-item">
             <div class="metric-val">16 / 16</div>
-            <div class="metric-label">AUTOMATED ENGINE UNIT TESTS PASSING · 0 LINT FINDINGS</div>
+            <div class="metric-label" data-i18n="sec3.m3Lbl">AUTOMATED ENGINE UNIT TESTS PASSING · 0 LINT FINDINGS</div>
           </div>
           <div class="metric-item">
-            <div class="metric-val" id="landMetricSize">34 KB</div>
-            <div class="metric-label">STANDALONE BLOOD → WASM BINARY · ZERO IMPORTS</div>
+            <div class="metric-val" id="landMetricSize">34.7 KB</div>
+            <div class="metric-label" data-i18n="sec3.m4Lbl">STANDALONE BLOOD → WASM BINARY · ZERO IMPORTS</div>
           </div>
         </div>
 
         <div class="pipeline-strip">
-          <span>10 ALGORITHMS (BLOOD)</span>
+          <span data-i18n="sec3.pipe1">10 ALGORITHMS (BLOOD)</span>
           <span class="pipe-arrow">──▶</span>
           <span>LLVM WASM-LD</span>
           <span class="pipe-arrow">──▶</span>
@@ -179,21 +183,21 @@
           <span class="pipe-arrow">──▶</span>
           <span>TYPESCRIPT BRIDGE</span>
           <span class="pipe-arrow">──▶</span>
-          <span>THREE.JS 3D STAGE</span>
+          <span data-i18n="sec3.pipe5">THREE.JS 3D STAGE</span>
         </div>
 
         <div class="arch-pillars">
           <div>
-            <h3>SEE EVERY SEARCH STRATEGY</h3>
-            <p>Watch how informed heuristics (A*, Weighted A*, Bi-A*, Greedy), uniform weighted waves (Dijkstra, SPFA), dual-frontier queues (Bi-BFS), memory-capped beams, and raw stacks (DFS) behave on identical obstacles and Mud 5× terrain.</p>
+            <h3 data-i18n="sec3.p1Title">SEE EVERY SEARCH STRATEGY</h3>
+            <p data-i18n="sec3.p1Body">Watch how informed heuristics (A*, Weighted A*, Bi-A*, Greedy), uniform weighted waves (Dijkstra, SPFA), dual-frontier queues (Bi-BFS), memory-capped beams, and raw stacks (DFS) behave on identical obstacles and Mud 5× terrain.</p>
           </div>
           <div>
-            <h3>COMPARE &amp; PLAY IN 3D</h3>
-            <p>Run all ten algorithms simultaneously in Compare Mode to inspect visited counts, step length, weighted cost, and microsecond timing—or jump into 3D Chase Mode and try to outrun a live A* pursuer.</p>
+            <h3 data-i18n="sec3.p2Title">COMPARE &amp; PLAY IN 3D</h3>
+            <p data-i18n="sec3.p2Body">Run all ten algorithms simultaneously in Compare Mode to inspect visited counts, step length, weighted cost, and microsecond timing—or jump into 3D Chase Mode and try to outrun a live A* pursuer.</p>
           </div>
           <div>
-            <h3>BLOOD + WEBASSEMBLY ENGINE</h3>
-            <p>Every graph structure—flat 1D grids, binary Min-Heap, queues, maze carver, and map presets—is written from scratch in the Blood programming language and compiled to standalone WebAssembly driving a 60 FPS Three.js board.</p>
+            <h3 data-i18n="sec3.p3Title">BLOOD + WEBASSEMBLY ENGINE</h3>
+            <p data-i18n="sec3.p3Body">Every graph structure—flat 1D grids, binary Min-Heap, queues, maze carver, and map presets—is written from scratch in the Blood programming language and compiled to standalone WebAssembly driving a 60 FPS Three.js board.</p>
           </div>
         </div>
       </div>
@@ -202,23 +206,24 @@
     <!-- 04 / CLOSING CTA -->
     <section id="launch" class="land-section land-close">
       <div class="land-inner">
-        <p class="sec-kicker">(04) / STEP ONTO THE GRID</p>
-        <h2 class="close-title">Clear grid ahead.</h2>
+        <p class="sec-kicker" data-i18n="sec4.kicker">(04) / STEP ONTO THE GRID</p>
+        <h2 class="close-title" data-i18n="sec4.title">Clear grid ahead.</h2>
         <div class="hero-actions">
-          <button id="landLaunchBottomBtn" type="button" class="hud-cta hud-cta-lg">OPEN 3D STUDIO</button>
-          <button id="landChaseBottomBtn" type="button" class="hud-outline-lg">START CHASE MODE</button>
+          <button id="landLaunchBottomBtn" type="button" class="hud-cta hud-cta-lg" data-i18n="sec4.ctaStudio">OPEN 3D STUDIO</button>
+          <button id="landChaseBottomBtn" type="button" class="hud-outline-lg" data-i18n="sec4.ctaChase">START CHASE MODE</button>
           <a
             href="https://github.com/wheeznt/pathfinder"
             target="_blank"
             rel="noreferrer"
             class="hud-outline-lg"
+            data-i18n="sec4.ctaSource"
           >
             VIEW SOURCE ↗
           </a>
         </div>
 
         <footer class="land-footer">
-          <span>PATHFINDER — 3D ALGORITHM VISUALIZER · ENGINE BUILT WITH BLOOD &amp; WEBASSEMBLY</span>
+          <span data-i18n="sec4.footerLeft">PATHFINDER — 3D ALGORITHM VISUALIZER · ENGINE BUILT WITH BLOOD &amp; WEBASSEMBLY</span>
           <span class="muted">OPEN SOURCE · WHEEZNT</span>
         </footer>
       </div>
@@ -232,7 +237,7 @@
     <!-- Quiet editorial hero stamp -->
     <section class="hud-stamp" aria-hidden="true">
       <h1 id="heroTitle" class="display-title">pathfinder</h1>
-      <p id="algoCaption" class="stamp-caption">01 / MIN-HEAP + MANHATTAN HEURISTIC — OPTIMAL WEIGHTED PATH</p>
+      <p id="algoCaption" class="stamp-caption">01 / MIN-HEAP + MANHATTAN (F = G + H) — OPTIMAL WEIGHTED PATH</p>
     </section>
 
     <!-- Fixed Editorial Top Header -->
@@ -256,9 +261,13 @@
       </div>
 
       <div class="top-actions">
-        <button id="guideBtn" type="button" class="hud-link" title="Open Studio Guide (?)">GUIDE</button>
-        <button id="compareBtn" type="button" class="hud-link" disabled title="Benchmark all 10 algorithms (B)">COMPARE</button>
-        <button id="chaseBtn" type="button" class="hud-link" disabled title="Play 3D A* Chase Mode (G)">PLAY</button>
+        <div class="lang-switch" role="group" aria-label="Language">
+          <button type="button" class="lang-btn is-active" data-lang="en">EN</button>
+          <button type="button" class="lang-btn" data-lang="id">ID</button>
+        </div>
+        <button id="guideBtn" type="button" class="hud-link" data-i18n="studio.guide" title="Open Studio Guide (?)">GUIDE</button>
+        <button id="compareBtn" type="button" class="hud-link" disabled data-i18n="studio.compare" title="Benchmark all 10 algorithms (B)">COMPARE</button>
+        <button id="chaseBtn" type="button" class="hud-link" disabled data-i18n="studio.play" title="Play 3D A* Chase Mode (G)">PLAY</button>
         <button id="viewBtn" type="button" class="hud-link" title="Switch 3D/2D camera (V)">ISO 3D</button>
         <button id="runBtn" type="button" class="hud-cta" disabled title="Run algorithm (Space)">RUN A*</button>
       </div>
@@ -269,131 +278,131 @@
       <section class="guide-modal">
         <div class="guide-head">
           <div class="guide-tabs" role="tablist" aria-label="Guide steps">
-            <button type="button" class="guide-tab is-active" data-guide-step="0"><b>01</b> TERRAIN</button>
-            <button type="button" class="guide-tab" data-guide-step="1"><b>02</b> ALGORITHMS</button>
-            <button type="button" class="guide-tab" data-guide-step="2"><b>03</b> MAPS &amp; TOOLS</button>
-            <button type="button" class="guide-tab" data-guide-step="3"><b>04</b> MODES</button>
+            <button type="button" class="guide-tab is-active" data-guide-step="0" data-i18n-html="g.tab1"><b>01</b> TERRAIN</button>
+            <button type="button" class="guide-tab" data-guide-step="1" data-i18n-html="g.tab2"><b>02</b> ALGORITHMS</button>
+            <button type="button" class="guide-tab" data-guide-step="2" data-i18n-html="g.tab3"><b>03</b> MAPS &amp; TOOLS</button>
+            <button type="button" class="guide-tab" data-guide-step="3" data-i18n-html="g.tab4"><b>04</b> MODES</button>
           </div>
-          <button id="guideSkipBtn" type="button" class="panel-close">SKIP [ESC]</button>
+          <button id="guideSkipBtn" type="button" class="panel-close" data-i18n="g.skip">SKIP [ESC]</button>
         </div>
 
         <div class="guide-body">
           <!-- Step 1: Board & Terrain -->
           <div class="guide-step" data-step-pane="0">
-            <p class="guide-kicker">STEP 01 / 04 — 3D BOARD &amp; TERRAIN</p>
-            <h2 id="guideTitle" class="guide-title">Shape the terrain.</h2>
+            <p class="guide-kicker" data-i18n="g.s1Kicker">STEP 01 / 04 — 3D BOARD &amp; TERRAIN</p>
+            <h2 id="guideTitle" class="guide-title" data-i18n="g.s1Title">Shape the terrain.</h2>
             <div class="guide-list">
               <div class="guide-item">
                 <span class="gi-tag"><i style="background:#34D399"></i>S / <i style="background:#F0544F"></i>G</span>
-                <p><strong>Start (Green) &amp; Goal (Red):</strong> Click and drag either beacon directly across the 3D board to reposition the start and destination nodes.</p>
+                <p data-i18n-html="g.s1i1"><strong>Start (Green) &amp; Goal (Red):</strong> Click and drag either beacon directly across the 3D board to reposition the start and destination nodes.</p>
               </div>
               <div class="guide-item">
-                <span class="gi-tag"><i style="background:#E8E6DF"></i>WALL</span>
-                <p><strong>Solid Wall:</strong> Impassable obstacle blocks. Left-click and drag on floor tiles to draw walls, or drag over existing walls to erase them.</p>
+                <span class="gi-tag"><i style="background:#E8E6DF"></i><span data-i18n="studio.wall">WALL</span></span>
+                <p data-i18n-html="g.s1i2"><strong>Solid Wall:</strong> Impassable obstacle blocks. Left-click and drag on floor tiles to draw walls, or drag over existing walls to erase them.</p>
               </div>
               <div class="guide-item">
-                <span class="gi-tag"><i style="background:#6D421F"></i>MUD 5X</span>
-                <p><strong>Weighted Mud (5×):</strong> Walkable terrain with a movement cost of <strong>5 per tile</strong> (normal floor = 1). Ideal for seeing which algorithms smartly route around heavy terrain.</p>
+                <span class="gi-tag"><i style="background:#6D421F"></i><span data-i18n="studio.mud">MUD 5X</span></span>
+                <p data-i18n-html="g.s1i3"><strong>Weighted Mud (5×):</strong> Walkable terrain with a movement cost of <strong>5 per tile</strong> (normal floor = 1). Ideal for seeing which algorithms smartly route around heavy terrain.</p>
               </div>
               <div class="guide-item">
-                <span class="gi-tag">3D CAMERA</span>
-                <p><strong>Orbit &amp; Zoom:</strong> Drag empty space (or right-drag) to orbit the 3D board, scroll to zoom, or click <strong>ISO 3D / TOP 2D</strong> for a flat overhead view.</p>
+                <span class="gi-tag" data-i18n="g.s1i4Tag">3D CAMERA</span>
+                <p data-i18n-html="g.s1i4"><strong>Orbit &amp; Zoom:</strong> Drag empty space (or right-drag) to orbit the 3D board, scroll to zoom, or click <strong>ISO 3D / TOP 2D</strong> for a flat overhead view.</p>
               </div>
             </div>
           </div>
 
           <!-- Step 2: 10 Algorithms -->
           <div class="guide-step" data-step-pane="1" hidden>
-            <p class="guide-kicker">STEP 02 / 04 — TEN PATHFINDING ALGORITHMS</p>
-            <h2 class="guide-title">Choose how it searches.</h2>
+            <p class="guide-kicker" data-i18n="g.s2Kicker">STEP 02 / 04 — TEN PATHFINDING ALGORITHMS</p>
+            <h2 class="guide-title" data-i18n="g.s2Title">Choose how it searches.</h2>
             <div class="guide-grid-2">
               <div class="guide-card">
                 <span class="gc-head"><b class="amber">01</b> A* (A-STAR)</span>
-                <p>Min-Heap + Manhattan (<em>g + h</em>). Guarantees the <strong>lowest-cost path</strong> while scanning far fewer tiles than Dijkstra.</p>
+                <p data-i18n-html="g.s2a1">Min-Heap + Manhattan (<em>g + h</em>). Guarantees the <strong>lowest-cost path</strong> while scanning far fewer tiles than Dijkstra.</p>
               </div>
               <div class="guide-card">
                 <span class="gc-head"><b class="amber">02</b> WEIGHTED A*</span>
-                <p>Inflated heuristic (<em>g + 2.5h</em>). Much narrower, faster search toward Goal—trades strict optimality for speed.</p>
+                <p data-i18n-html="g.s2a2">Inflated heuristic (<em>g + 2.5h</em>). Much narrower, faster search toward Goal—trades strict optimality for speed.</p>
               </div>
               <div class="guide-card">
                 <span class="gc-head"><b class="amber">03</b> BI-A*</span>
-                <p>Two A* searches converging from Start and Goal simultaneously. Guarantees <strong>lowest weighted cost</strong>.</p>
+                <p data-i18n-html="g.s2a3">Two A* searches converging from Start and Goal simultaneously. Guarantees <strong>lowest weighted cost</strong>.</p>
               </div>
               <div class="guide-card">
                 <span class="gc-head"><b class="amber">04</b> DIJKSTRA</span>
-                <p>Uniform weighted Min-Heap (<em>g</em>). Expands evenly in all directions and guarantees the <strong>lowest-cost path</strong>.</p>
+                <p data-i18n-html="g.s2a4">Uniform weighted Min-Heap (<em>g</em>). Expands evenly in all directions and guarantees the <strong>lowest-cost path</strong>.</p>
               </div>
               <div class="guide-card">
                 <span class="gc-head"><b class="amber">05</b> SPFA (BELLMAN-FORD)</span>
-                <p>Queue-accelerated Bellman-Ford edge relaxation. Re-relaxes tiles around Mud 5× to guarantee <strong>optimal weighted cost</strong>.</p>
+                <p data-i18n-html="g.s2a5">Queue-accelerated Bellman-Ford edge relaxation. Re-relaxes tiles around Mud 5× to guarantee <strong>optimal weighted cost</strong>.</p>
               </div>
               <div class="guide-card">
                 <span class="gc-head"><b class="amber">06</b> BI-BFS</span>
-                <p>Dual layer-by-layer BFS queues meeting in the middle. Guarantees <strong>fewest unweighted hops</strong> with half the scan.</p>
+                <p data-i18n-html="g.s2a6">Dual layer-by-layer BFS queues meeting in the middle. Guarantees <strong>fewest unweighted hops</strong> with half the scan.</p>
               </div>
               <div class="guide-card">
                 <span class="gc-head"><b class="amber">07</b> BFS</span>
-                <p>Classic FIFO Queue expanding evenly. Guarantees fewest steps, but <strong>ignores</strong> Mud 5× terrain weights.</p>
+                <p data-i18n-html="g.s2a7">Classic FIFO Queue expanding evenly. Guarantees fewest steps, but <strong>ignores</strong> Mud 5× terrain weights.</p>
               </div>
               <div class="guide-card">
                 <span class="gc-head"><b class="amber">08</b> GREEDY</span>
-                <p>Heuristic-only Min-Heap (<em>h</em>). Races straight toward Goal, but easily fooled by walls or mud (non-optimal).</p>
+                <p data-i18n-html="g.s2a8">Heuristic-only Min-Heap (<em>h</em>). Races straight toward Goal, but easily fooled by walls or mud (non-optimal).</p>
               </div>
               <div class="guide-card">
                 <span class="gc-head"><b class="amber">09</b> BEAM SEARCH</span>
-                <p>Memory-capped frontier keeping only the <strong>top 12</strong> closest tiles per wave—fast spotlight, can dead-end in mazes.</p>
+                <p data-i18n-html="g.s2a9">Memory-capped frontier keeping only the <strong>top 12</strong> closest tiles per wave—fast spotlight, can dead-end in mazes.</p>
               </div>
               <div class="guide-card">
                 <span class="gc-head"><b class="amber">10</b> DFS</span>
-                <p>Classic LIFO Stack diving deep down one corridor before backtracking. Produces winding, non-optimal paths.</p>
+                <p data-i18n-html="g.s2a10">Classic LIFO Stack diving deep down one corridor before backtracking. Produces winding, non-optimal paths.</p>
               </div>
             </div>
           </div>
 
           <!-- Step 3: Presets & Tools -->
           <div class="guide-step" data-step-pane="2" hidden>
-            <p class="guide-kicker">STEP 03 / 04 — MAP PRESETS &amp; CONTROLS</p>
-            <h2 class="guide-title">Instant maps &amp; tools.</h2>
+            <p class="guide-kicker" data-i18n="g.s3Kicker">STEP 03 / 04 — MAP PRESETS &amp; CONTROLS</p>
+            <h2 class="guide-title" data-i18n="g.s3Title">Instant maps &amp; tools.</h2>
             <div class="guide-list">
               <div class="guide-item">
-                <span class="gi-tag">SWAMP</span>
-                <p><strong>Weighted Swamp:</strong> A large Mud 5× basin in the center—highlights how A*, Bi-A*, Dijkstra &amp; SPFA detour around mud while BFS &amp; Greedy cut straight through.</p>
+                <span class="gi-tag" data-i18n="studio.swamp">SWAMP</span>
+                <p data-i18n-html="g.s3i1"><strong>Weighted Swamp:</strong> A large Mud 5× basin in the center—highlights how A*, Bi-A*, Dijkstra &amp; SPFA detour around mud while BFS &amp; Greedy cut straight through.</p>
               </div>
               <div class="guide-item">
-                <span class="gi-tag">SPIRAL</span>
-                <p><strong>Architectural Spiral:</strong> Nested concentric corridors built to test long-range traversal and bidirectional search efficiency.</p>
+                <span class="gi-tag" data-i18n="studio.spiral">SPIRAL</span>
+                <p data-i18n-html="g.s3i2"><strong>Architectural Spiral:</strong> Nested concentric corridors built to test long-range traversal and bidirectional search efficiency.</p>
               </div>
               <div class="guide-item">
-                <span class="gi-tag">ROOMS</span>
-                <p><strong>Chokepoint Rooms:</strong> Three chambers linked by narrow doorways and mud traps—great for benchmarks and Chase Mode.</p>
+                <span class="gi-tag" data-i18n="studio.rooms">ROOMS</span>
+                <p data-i18n-html="g.s3i3"><strong>Chokepoint Rooms:</strong> Three chambers linked by narrow doorways and mud traps—great for benchmarks and Chase Mode.</p>
               </div>
               <div class="guide-item">
-                <span class="gi-tag amber">MAZE</span>
-                <p><strong>Random Maze:</strong> Carves a fresh solvable labyrinth on demand inside the WebAssembly engine.</p>
+                <span class="gi-tag amber" data-i18n="studio.maze">MAZE</span>
+                <p data-i18n-html="g.s3i4"><strong>Random Maze:</strong> Carves a fresh solvable labyrinth on demand inside the WebAssembly engine.</p>
               </div>
               <div class="guide-item">
                 <span class="gi-tag">CLEAR / RESET</span>
-                <p><strong>CLEAR</strong> removes only the search scan &amp; path overlay (keeps your walls and mud). <strong>RESET</strong> wipes the entire board clean. Use <strong>SPD</strong> to tune playback speed.</p>
+                <p data-i18n-html="g.s3i5"><strong>CLEAR</strong> removes only the search scan &amp; path overlay (keeps your walls and mud). <strong>RESET</strong> wipes the entire board clean. Use <strong>SPD</strong> to tune playback speed.</p>
               </div>
             </div>
           </div>
 
           <!-- Step 4: Compare & Chase Mode -->
           <div class="guide-step" data-step-pane="3" hidden>
-            <p class="guide-kicker">STEP 04 / 04 — BENCHMARK &amp; CHASE ARENA</p>
-            <h2 class="guide-title">Compare or play.</h2>
+            <p class="guide-kicker" data-i18n="g.s4Kicker">STEP 04 / 04 — BENCHMARK &amp; CHASE ARENA</p>
+            <h2 class="guide-title" data-i18n="g.s4Title">Compare or play.</h2>
             <div class="guide-list">
               <div class="guide-item">
-                <span class="gi-tag amber">COMPARE</span>
-                <p>Runs <strong>all 10 algorithms simultaneously</strong> on the current board and opens a live comparison table of <strong>Visited · Steps · Cost · Compute Time (µs)</strong>. Click any row to visualize it on the 3D board.</p>
+                <span class="gi-tag amber" data-i18n="studio.compare">COMPARE</span>
+                <p data-i18n-html="g.s4i1">Runs <strong>all 10 algorithms simultaneously</strong> on the current board and opens a live comparison table of <strong>Visited · Steps · Cost · Compute Time (µs)</strong>. Click any row to visualize it on the 3D board.</p>
               </div>
               <div class="guide-item">
-                <span class="gi-tag" style="color:#F0544F">PLAY</span>
-                <p><strong>3D Chase Mode:</strong> Move the green beacon with <strong>WASD / Arrow keys</strong> to collect amber targets while escaping the red Hunter AI—recalculating its pursuit path in real time with <strong>A*</strong>.</p>
+                <span class="gi-tag" style="color:#F0544F" data-i18n="studio.play">PLAY</span>
+                <p data-i18n-html="g.s4i2"><strong>3D Chase Mode:</strong> Move the green beacon with <strong>WASD / Arrow keys</strong> to collect amber targets while escaping the red Hunter AI—recalculating its pursuit path in real time with <strong>A*</strong>.</p>
               </div>
               <div class="guide-item">
                 <span class="gi-tag">SHORTCUTS</span>
-                <p><strong>Space</strong> Run/Stop · <strong>1–9, 0</strong> or <strong>[ / ]</strong> Switch algorithm · <strong>M</strong> Maze · <strong>B</strong> Compare · <strong>G</strong> Play Chase · <strong>V</strong> 3D/2D · <strong>C</strong> Clear · <strong>?</strong> Reopen Guide.</p>
+                <p data-i18n-html="g.s4i3"><strong>Space</strong> Run/Stop · <strong>1–9, 0</strong> or <strong>[ / ]</strong> Switch algorithm · <strong>M</strong> Maze · <strong>B</strong> Compare · <strong>G</strong> Play Chase · <strong>V</strong> 3D/2D · <strong>C</strong> Clear · <strong>?</strong> Reopen Guide.</p>
               </div>
             </div>
           </div>
@@ -404,12 +413,12 @@
             <span id="guideCounter" class="muted">01 / 04</span>
             <label class="guide-optout">
               <input id="guideDontShow" type="checkbox" />
-              <span>DON'T SHOW AGAIN</span>
+              <span data-i18n="g.dontShow">DON'T SHOW AGAIN</span>
             </label>
           </div>
           <div class="guide-nav-btns">
-            <button id="guidePrevBtn" type="button" class="hud-link" disabled>← PREV</button>
-            <button id="guideNextBtn" type="button" class="hud-cta">NEXT →</button>
+            <button id="guidePrevBtn" type="button" class="hud-link" disabled data-i18n="g.prev">← PREV</button>
+            <button id="guideNextBtn" type="button" class="hud-cta" data-i18n="g.next">NEXT →</button>
           </div>
         </div>
       </section>
@@ -418,53 +427,53 @@
     <!-- Benchmark Compare Overlay Panel -->
     <section id="comparePanel" class="compare-panel" hidden aria-label="Algorithm benchmark comparison">
       <div class="panel-head">
-        <span>BENCHMARK · ALL 10 ALGORITHMS</span>
-        <button id="compareCloseBtn" type="button" class="panel-close">CLOSE [ESC]</button>
+        <span data-i18n="cmp.title">BENCHMARK · ALL 10 ALGORITHMS</span>
+        <button id="compareCloseBtn" type="button" class="panel-close" data-i18n="cmp.close">CLOSE [ESC]</button>
       </div>
       <div class="bench-scroll">
         <table class="bench-table">
           <thead>
             <tr>
-              <th>ALGO</th>
-              <th>VISITED</th>
-              <th>STEPS</th>
-              <th>COST</th>
-              <th>TIME</th>
+              <th data-i18n="cmp.colAlgo">ALGO</th>
+              <th data-i18n="cmp.colVisited">VISITED</th>
+              <th data-i18n="cmp.colSteps">STEPS</th>
+              <th data-i18n="cmp.colCost">COST</th>
+              <th data-i18n="cmp.colTime">TIME</th>
             </tr>
           </thead>
           <tbody id="compareBody"></tbody>
         </table>
       </div>
-      <p class="panel-foot">CLICK ANY ROW TO VISUALIZE ON THE 3D BOARD · AMBER = OPTIMAL COST</p>
+      <p class="panel-foot" data-i18n="cmp.foot">CLICK ANY ROW TO VISUALIZE ON THE 3D BOARD · AMBER = OPTIMAL COST</p>
     </section>
 
     <!-- Chase Mode Briefing / Tutorial Modal -->
     <div id="chaseGuideBackdrop" class="guide-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="chaseGuideTitle">
       <section class="guide-modal">
         <div class="guide-head">
-          <span>CHASE ARENA BRIEFING · LIVE A* PURSUIT</span>
+          <span data-i18n="cg.head">CHASE ARENA BRIEFING · LIVE A* PURSUIT</span>
           <button id="chaseGuideSkipBtn" type="button" class="panel-close">EXIT [ESC]</button>
         </div>
 
         <div class="guide-body">
-          <p class="guide-kicker">HOW TO PLAY — REAL-TIME 3D SURVIVAL</p>
-          <h2 id="chaseGuideTitle" class="guide-title">Outrun the AI.</h2>
+          <p class="guide-kicker" data-i18n="cg.kicker">HOW TO PLAY — REAL-TIME 3D SURVIVAL</p>
+          <h2 id="chaseGuideTitle" class="guide-title" data-i18n="cg.title">Outrun the AI.</h2>
           <div class="guide-list">
             <div class="guide-item">
-              <span class="gi-tag"><i style="background:#34D399"></i>YOU (GREEN)</span>
-              <p>You control the <strong>green beacon</strong>. Move around the 3D board using <strong>W A S D</strong> or the <strong>Arrow keys</strong>.</p>
+              <span class="gi-tag"><i style="background:#34D399"></i><span data-i18n="cg.youTag">YOU (GREEN)</span></span>
+              <p data-i18n-html="cg.youBody">You control the <strong>green beacon</strong>. Move around the 3D board using <strong>W A S D</strong> or the <strong>Arrow keys</strong>.</p>
             </div>
             <div class="guide-item">
-              <span class="gi-tag"><i style="background:#F0544F"></i>HUNTER (RED)</span>
-              <p>The <strong>red beacon</strong> is an AI hunter running the <strong>A* algorithm</strong> (via Blood WASM). After every move, it recalculates the shortest optimal path straight toward you (shown by the crimson pursuit beam). Stay out of its reach.</p>
+              <span class="gi-tag"><i style="background:#F0544F"></i><span data-i18n="cg.hunterTag">HUNTER (RED)</span></span>
+              <p data-i18n-html="cg.hunterBody">The <strong>red beacon</strong> is an AI hunter running the <strong>A* algorithm</strong> (via Blood WASM). After every move, it recalculates the shortest optimal path straight toward you (shown by the crimson pursuit beam). Stay out of its reach.</p>
             </div>
             <div class="guide-item">
-              <span class="gi-tag"><i style="background:#FFBA19"></i>TARGET (AMBER)</span>
-              <p>Collect as many glowing <strong>amber beacons</strong> as possible. Each pickup adds <strong>+1</strong> to your score and spawns a new target elsewhere on the board.</p>
+              <span class="gi-tag"><i style="background:#FFBA19"></i><span data-i18n="cg.targetTag">TARGET (AMBER)</span></span>
+              <p data-i18n-html="cg.targetBody">Collect as many glowing <strong>amber beacons</strong> as possible. Each pickup adds <strong>+1</strong> to your score and spawns a new target elsewhere on the board.</p>
             </div>
             <div class="guide-item">
-              <span class="gi-tag">TERRAIN &amp; VIEW</span>
-              <p>Walls block both you and the hunter, while <strong>Mud (5×)</strong> slows down whoever steps into it—use corners and mud traps to buy time. Drag the board to orbit or press <strong>V</strong> for <strong>TOP 2D</strong> view.</p>
+              <span class="gi-tag" data-i18n="cg.terrainTag">TERRAIN &amp; VIEW</span>
+              <p data-i18n-html="cg.terrainBody">Walls block both you and the hunter, while <strong>Mud (5×)</strong> slows down whoever steps into it—use corners and mud traps to buy time. Drag the board to orbit or press <strong>V</strong> for <strong>TOP 2D</strong> view.</p>
             </div>
           </div>
         </div>
@@ -473,7 +482,7 @@
           <div class="guide-foot-left">
             <label class="guide-optout">
               <input id="chaseGuideDontShow" type="checkbox" />
-              <span>DON'T SHOW AGAIN</span>
+              <span data-i18n="g.dontShow">DON'T SHOW AGAIN</span>
             </label>
           </div>
           <div class="guide-nav-btns">
@@ -486,59 +495,59 @@
 
     <!-- Chase Mode Caught / Game Over Overlay -->
     <section id="chaseOverlay" class="chase-overlay" hidden role="dialog" aria-label="Chase game over">
-      <p class="overlay-kicker">A* HUNTER INTERCEPTED</p>
-      <h2 class="overlay-title">caught.</h2>
+      <p class="overlay-kicker" data-i18n="chase.caughtKicker">A* HUNTER INTERCEPTED</p>
+      <h2 class="overlay-title" data-i18n="chase.caughtTitle">caught.</h2>
       <div class="overlay-stats">
-        <span>SCORE <strong id="finalScore">00</strong></span>
+        <span><span data-i18n="chase.score">SCORE</span> <strong id="finalScore">00</strong></span>
         <span class="dot">·</span>
-        <span>BEST <strong id="finalBest" class="amber">00</strong></span>
+        <span><span data-i18n="chase.best">BEST</span> <strong id="finalBest" class="amber">00</strong></span>
       </div>
       <div class="overlay-actions">
-        <button id="chaseRestartBtn" type="button" class="hud-cta">PLAY AGAIN [R]</button>
-        <button id="chaseExitBtn" type="button" class="hud-link">EXIT [ESC]</button>
+        <button id="chaseRestartBtn" type="button" class="hud-cta" data-i18n="chase.playAgain">PLAY AGAIN [R]</button>
+        <button id="chaseExitBtn" type="button" class="hud-link" data-i18n="cg.exitEsc">EXIT [ESC]</button>
       </div>
     </section>
 
     <!-- Minimal Floating Bottom-Left Tool Dock -->
     <aside id="toolDock" class="tool-dock" aria-label="Drawing and map tools">
       <div class="dock-group" role="group" aria-label="Terrain brush">
-        <button id="brushWallBtn" type="button" class="dock-btn is-active">WALL</button>
-        <button id="brushMudBtn" type="button" class="dock-btn">MUD 5X</button>
+        <button id="brushWallBtn" type="button" class="dock-btn is-active" data-i18n="studio.wall">WALL</button>
+        <button id="brushMudBtn" type="button" class="dock-btn" data-i18n="studio.mud">MUD 5X</button>
       </div>
 
       <span class="dock-sep" aria-hidden="true"></span>
 
       <div class="dock-group" role="group" aria-label="Map presets">
-        <button type="button" class="dock-btn preset-btn" data-preset="0" title="Weighted Swamp preset">SWAMP</button>
-        <button type="button" class="dock-btn preset-btn" data-preset="1" title="Spiral Corridor preset">SPIRAL</button>
-        <button type="button" class="dock-btn preset-btn" data-preset="2" title="Chokepoint Rooms preset">ROOMS</button>
-        <button id="mazeBtn" type="button" class="dock-btn dock-accent" disabled title="Generate Random Maze (M)">MAZE</button>
+        <button type="button" class="dock-btn preset-btn" data-preset="0" data-i18n="studio.swamp" title="Weighted Swamp preset">SWAMP</button>
+        <button type="button" class="dock-btn preset-btn" data-preset="1" data-i18n="studio.spiral" title="Spiral Corridor preset">SPIRAL</button>
+        <button type="button" class="dock-btn preset-btn" data-preset="2" data-i18n="studio.rooms" title="Chokepoint Rooms preset">ROOMS</button>
+        <button id="mazeBtn" type="button" class="dock-btn dock-accent" disabled data-i18n="studio.maze" title="Generate Random Maze (M)">MAZE</button>
       </div>
 
       <span class="dock-sep" aria-hidden="true"></span>
 
       <label class="dock-speed">
-        <span>SPD</span>
+        <span data-i18n="studio.spd">SPD</span>
         <input id="speedRange" type="range" min="1" max="10" value="6" />
       </label>
 
       <span class="dock-sep" aria-hidden="true"></span>
 
-      <button id="clearPathBtn" type="button" class="dock-btn" title="Clear overlay (C)">CLEAR</button>
-      <button id="resetBtn" type="button" class="dock-btn" title="Reset grid">RESET</button>
+      <button id="clearPathBtn" type="button" class="dock-btn" data-i18n="studio.clear" title="Clear overlay (C)">CLEAR</button>
+      <button id="resetBtn" type="button" class="dock-btn" data-i18n="studio.reset" title="Reset grid">RESET</button>
     </aside>
 
     <!-- Chase Mode Bottom-Left HUD Bar -->
     <aside id="chaseDock" class="tool-dock chase-dock" hidden aria-label="Chase mode controls">
-      <span class="chase-live"><i class="dot-live"></i>CHASE MODE</span>
+      <span class="chase-live"><i class="dot-live"></i><span data-i18n="chase.live">CHASE MODE</span></span>
       <span class="dock-sep" aria-hidden="true"></span>
-      <span>SCORE <strong id="chaseScore" class="amber">00</strong></span>
+      <span><span data-i18n="chase.score">SCORE</span> <strong id="chaseScore" class="amber">00</strong></span>
       <span class="dot">·</span>
-      <span>BEST <strong id="chaseBest">00</strong></span>
+      <span><span data-i18n="chase.best">BEST</span> <strong id="chaseBest">00</strong></span>
       <span class="dock-sep" aria-hidden="true"></span>
-      <span class="muted">WASD / ARROWS MOVE · COLLECT AMBER · AVOID RED HUNTER</span>
+      <span class="muted" data-i18n="chase.controls">WASD / ARROWS MOVE · COLLECT AMBER · AVOID RED HUNTER</span>
       <span class="dock-sep" aria-hidden="true"></span>
-      <button id="chaseStopBtn" type="button" class="dock-btn">EXIT [ESC]</button>
+      <button id="chaseStopBtn" type="button" class="dock-btn" data-i18n="cg.exitEsc">EXIT [ESC]</button>
     </aside>
 
     <!-- Subtle Hovered Cell Coordinate Readout -->
@@ -550,26 +559,26 @@
     <footer class="hud-bar hud-bottom">
       <div class="telemetry">
         <span class="index-tag">(02)</span>
-        <span>VISITED <strong id="statVisited">000</strong></span>
+        <span><span data-i18n="studio.visited">VISITED</span> <strong id="statVisited">000</strong></span>
         <span class="dot">·</span>
-        <span>STEPS <strong id="statPath">000</strong></span>
+        <span><span data-i18n="studio.steps">STEPS</span> <strong id="statPath">000</strong></span>
         <span class="dot">·</span>
-        <span>COST <strong id="statCost" class="amber">000</strong></span>
+        <span><span data-i18n="studio.cost">COST</span> <strong id="statCost" class="amber">000</strong></span>
       </div>
 
       <div class="status-center">
         <span id="statStatus">READY</span>
         <span class="dot">·</span>
-        <span>TIME <strong id="statTime" class="amber">—</strong></span>
+        <span><span data-i18n="studio.time">TIME</span> <strong id="statTime" class="amber">—</strong></span>
       </div>
 
       <div class="legend" aria-label="Legend">
         <span class="lg"><i style="background:#34D399"></i>S</span>
         <span class="lg"><i style="background:#F0544F"></i>G</span>
-        <span class="lg"><i style="background:#E8E6DF"></i>WALL</span>
-        <span class="lg"><i style="background:#6D421F"></i>MUD</span>
-        <span class="lg"><i style="background:#3A5260"></i>SCAN</span>
-        <span class="lg"><i style="background:#FFBA19"></i>PATH</span>
+        <span class="lg"><i style="background:#E8E6DF"></i><span data-i18n="studio.lgWall">WALL</span></span>
+        <span class="lg"><i style="background:#6D421F"></i><span data-i18n="studio.lgMud">MUD</span></span>
+        <span class="lg"><i style="background:#3A5260"></i><span data-i18n="studio.lgScan">SCAN</span></span>
+        <span class="lg"><i style="background:#FFBA19"></i><span data-i18n="studio.lgPath">PATH</span></span>
       </div>
     </footer>
   </div>
