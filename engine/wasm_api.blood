@@ -1,0 +1,60 @@
+namespace pathfinder
+
+/// Jembatan WebAssembly untuk menjalankan pencarian jalur dari browser.
+/// Parameter `algo_id`: 0 = BFS (1 = DFS, 2 = Dijkstra, 3 = A* akan ditambah di Tahap 3).
+/// Menuliskan urutan sel yang dikunjungi ke `out_visited`, jalur akhir ke `out_path`,
+/// dan jumlah masing-masing ke `out_counts[0]` (visited) serta `out_counts[1]` (path).
+/// Mengembalikan 1 jika jalur ditemukan, 0 jika tidak ditemukan.
+@export("wasm_solve")
+pub fn wasm_solve(
+    algo_id: u32
+    width: u32
+    height: u32
+    start_r: u32
+    start_c: u32
+    goal_r: u32
+    goal_c: u32
+    cells: [u8]
+    mut out_visited: [u32]
+    mut out_path: [u32]
+    mut out_counts: [u32]
+) -> u32 {
+    let w = width.to_u64()
+    let h = height.to_u64()
+    let total = w * h
+
+    if out_counts.len() >= 2 {
+        out_counts[0] = 0
+        out_counts[1] = 0
+    }
+
+    if total == 0 || cells.len() < total {
+        return 0
+    }
+
+    let grid = Grid.from_cells(w, h, cells.to_vec())
+    let start = Pos { row: start_r.to_u64(), col: start_c.to_u64() }
+    let goal = Pos { row: goal_r.to_u64(), col: goal_c.to_u64() }
+
+    let res = match algo_id {
+        0 => bfs(grid, start, goal)
+        _ => bfs(grid, start, goal)
+    }
+
+    let v_limit = if res.visited.len() < out_visited.len() { res.visited.len() } else { out_visited.len() }
+    for i in 0..v_limit {
+        out_visited[i] = res.visited[i].to_u32()
+    }
+
+    let p_limit = if res.path.len() < out_path.len() { res.path.len() } else { out_path.len() }
+    for i in 0..p_limit {
+        out_path[i] = res.path[i].to_u32()
+    }
+
+    if out_counts.len() >= 2 {
+        out_counts[0] = v_limit.to_u32()
+        out_counts[1] = p_limit.to_u32()
+    }
+
+    if res.found { 1 } else { 0 }
+}

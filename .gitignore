@@ -1,0 +1,16 @@
+# Blood build artifacts
+engine/.blood/
+engine/*.wasm
+engine/*.exe
+engine/*.dll
+engine/*.pdb
+engine/*.lib
+engine/*.exp
+engine/*.o
+engine/*.obj
+
+# Node / Vite
+node_modules/
+web/dist/
+.DS_Store
+*.log

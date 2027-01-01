@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pathfinder — Blood WebAssembly Visualizer</title>
+</head>
+<body class="min-h-screen bg-zinc-950 text-zinc-100 antialiased selection:bg-sky-500/30">
+  <div class="max-w-6xl mx-auto px-4 py-6 flex flex-col gap-5">
+    <!-- Header -->
+    <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-zinc-800/80">
+      <div>
+        <div class="flex items-center gap-2.5">
+          <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-white">
+            Pathfinder Visualizer
+          </h1>
+          <span
+            id="wasmBadge"
+            class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/25"
+          >
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+            Loading Blood WASM...
+          </span>
+        </div>
+        <p class="text-sm text-zinc-400 mt-1">
+          Visualisasi pencarian jalur dengan core engine <span class="text-zinc-200 font-medium">Blood → WebAssembly</span> dan renderer <span class="text-zinc-200 font-medium">Canvas 2D</span>.
+        </p>
+      </div>
+      <div class="text-xs text-zinc-400 flex items-center gap-2">
+        <span class="px-2 py-1 rounded bg-zinc-900 border border-zinc-800 font-mono">Klik &amp; drag = Tembok</span>
+        <span class="px-2 py-1 rounded bg-zinc-900 border border-zinc-800 font-mono">Geser S / G = Pindah</span>
+      </div>
+    </header>
+
+    <!-- Controls Toolbar -->
+    <section class="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-zinc-900/70 border border-zinc-800/90">
+      <div class="flex flex-wrap items-center gap-2.5">
+        <label class="flex items-center gap-2 text-xs text-zinc-400">
+          <span>Algoritma</span>
+          <select
+            id="algoSelect"
+            class="px-3 py-1.5 rounded-lg bg-zinc-950 border border-zinc-700 text-zinc-100 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-sky-500/50"
+          >
+            <option value="0" selected>BFS — Breadth-First Search</option>
+            <option value="1" disabled>DFS — Depth-First (Tahap 3)</option>
+            <option value="2" disabled>Dijkstra — Berbobot (Tahap 3)</option>
+            <option value="3" disabled>A* — Heuristic Search (Tahap 3)</option>
+          </select>
+        </label>
+
+        <label class="flex items-center gap-2 text-xs text-zinc-400">
+          <span>Kecepatan</span>
+          <input
+            id="speedRange"
+            type="range"
+            min="1"
+            max="10"
+            value="6"
+            class="w-24 accent-sky-400 cursor-pointer"
+          />
+        </label>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button
+          id="runBtn"
+          type="button"
+          disabled
+          class="px-4 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 disabled:opacity-40 text-zinc-950 font-semibold text-xs transition-colors cursor-pointer"
+        >
+          ▶ Jalankan BFS
+        </button>
+        <button
+          id="clearPathBtn"
+          type="button"
+          class="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 text-xs font-medium transition-colors cursor-pointer"
+        >
+          Hapus Jejak
+        </button>
+        <button
+          id="resetBtn"
+          type="button"
+          class="px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border border-zinc-700 text-xs font-medium transition-colors cursor-pointer"
+        >
+          Reset Grid
+        </button>
+      </div>
+    </section>
+
+    <!-- Main Interactive Canvas -->
+    <main class="rounded-xl bg-zinc-900/50 border border-zinc-800 p-2 sm:p-3 overflow-hidden">
+      <div id="canvasHost" class="w-full">
+        <canvas
+          id="gridCanvas"
+          class="block mx-auto rounded-lg touch-none cursor-crosshair"
+        ></canvas>
+      </div>
+    </main>
+
+    <!-- Telemetry & Legend Footer -->
+    <footer class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 p-3.5 rounded-xl bg-zinc-900/60 border border-zinc-800/80 text-xs">
+      <!-- Legend -->
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-zinc-400">
+        <span class="inline-flex items-center gap-1.5">
+          <span class="w-3 h-3 rounded-sm bg-emerald-500 inline-block"></span>Start (S)
+        </span>
+        <span class="inline-flex items-center gap-1.5">
+          <span class="w-3 h-3 rounded-sm bg-rose-500 inline-block"></span>Goal (G)
+        </span>
+        <span class="inline-flex items-center gap-1.5">
+          <span class="w-3 h-3 rounded-sm bg-slate-300 inline-block"></span>Tembok
+        </span>
+        <span class="inline-flex items-center gap-1.5">
+          <span class="w-3 h-3 rounded-sm bg-sky-400/60 inline-block"></span>Dijelajahi
+        </span>
+        <span class="inline-flex items-center gap-1.5">
+          <span class="w-3 h-3 rounded-sm bg-amber-400 inline-block"></span>Jalur Terpendek
+        </span>
+      </div>
+
+      <!-- Metrics -->
+      <div class="flex flex-wrap items-center gap-4 font-mono tabular-nums text-zinc-200">
+        <div>
+          <span class="text-zinc-500 font-sans mr-1">Dicek:</span>
+          <span id="statVisited">0</span>
+        </div>
+        <div>
+          <span class="text-zinc-500 font-sans mr-1">Panjang Jalur:</span>
+          <span id="statPath">0</span>
+        </div>
+        <div>
+          <span class="text-zinc-500 font-sans mr-1">Blood WASM:</span>
+          <span id="statTime" class="text-emerald-400">-</span>
+        </div>
+        <div id="statStatus" class="font-sans text-zinc-400">Siap</div>
+      </div>
+    </footer>
+  </div>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
