@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { CellType, type Pos } from '../wasm/bridge'
 
-type DragMode = 'start' | 'goal' | 'draw' | 'erase' | 'orbit' | null
+type DragMode = 'start' | 'goal' | 'draw' | 'erase' | 'orbit' | 'pinch' | null
 export type CameraMode = 'iso' | 'top'
 
 export interface Board3DCallbacks {
@@ -85,6 +85,8 @@ export class Board3D {
   private lastPointerX = 0
   private lastPointerY = 0
   private hoverPos: Pos | null = null
+  private readonly activePointers = new Map<number, { x: number; y: number }>()
+  private lastPinchDist = 0
 
   // Reusable scratch objects
   private readonly dummy = new THREE.Object3D()
@@ -703,7 +705,7 @@ export class Board3D {
   }
 
   private applyCellAction(cell: Pos | null): void {
-    if (!cell || !this.dragMode || this.dragMode === 'orbit') return
+    if (!cell || !this.dragMode || this.dragMode === 'orbit' || this.dragMode === 'pinch') return
 
     if (this.dragMode === 'start') {
       if (!this.samePos(cell, this.goal) && this.cells[this.indexOf(cell.row, cell.col)] !== CellType.Wall) {
@@ -737,6 +739,20 @@ export class Board3D {
 
     this.canvas.addEventListener('pointerdown', (e) => {
       this.canvas.setPointerCapture(e.pointerId)
+      this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+
+      // Two-finger pinch gesture on touch devices → zoom in / zoom out
+      if (this.activePointers.size === 2) {
+        const pts = Array.from(this.activePointers.values())
+        this.lastPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y)
+        this.dragMode = 'pinch'
+        this.hoverPos = null
+        this.callbacks.onHoverCell?.(null)
+        return
+      }
+
+      if (this.activePointers.size > 2) return
+
       this.lastPointerX = e.clientX
       this.lastPointerY = e.clientY
 
@@ -766,6 +782,21 @@ export class Board3D {
     })
 
     this.canvas.addEventListener('pointermove', (e) => {
+      if (this.activePointers.has(e.pointerId)) {
+        this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+      }
+
+      if (this.dragMode === 'pinch' && this.activePointers.size >= 2) {
+        const pts = Array.from(this.activePointers.values())
+        const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y)
+        if (this.lastPinchDist > 4 && dist > 4) {
+          const ratio = this.lastPinchDist / dist
+          this.targetRadius = THREE.MathUtils.clamp(this.targetRadius * ratio, 16, 118)
+        }
+        this.lastPinchDist = dist
+        return
+      }
+
       if (this.dragMode === 'orbit') {
         const dx = e.clientX - this.lastPointerX
         const dy = e.clientY - this.lastPointerY
@@ -778,7 +809,7 @@ export class Board3D {
         return
       }
 
-      if (this.editingLocked) return
+      if (this.editingLocked || this.dragMode === 'pinch') return
 
       const cell = this.pickCell(e)
       this.hoverPos = cell
@@ -789,7 +820,17 @@ export class Board3D {
       }
     })
 
-    const endDrag = () => {
+    const endDrag = (e: PointerEvent) => {
+      this.activePointers.delete(e.pointerId)
+      if (this.activePointers.size < 2) {
+        this.lastPinchDist = 0
+      }
+      if (this.dragMode === 'pinch') {
+        if (this.activePointers.size === 0) {
+          this.dragMode = null
+        }
+        return
+      }
       this.dragMode = null
       this.canvas.style.cursor = this.editingLocked ? 'grab' : 'crosshair'
     }
