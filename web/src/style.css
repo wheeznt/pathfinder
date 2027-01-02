@@ -100,6 +100,7 @@ button:disabled {
 .landing {
   position: relative;
   z-index: 2;
+  overflow-x: clip;
   transition: opacity 0.45s var(--ease);
 }
 
@@ -108,15 +109,15 @@ button:disabled {
   top: 0;
   left: 0;
   right: 0;
-  padding: 18px var(--pad);
+  padding: max(14px, env(safe-area-inset-top)) var(--pad) 14px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 12px;
   text-transform: uppercase;
   white-space: nowrap;
   z-index: 10;
-  background: linear-gradient(180deg, rgba(27, 26, 24, 0.88) 0%, rgba(27, 26, 24, 0) 100%);
+  background: linear-gradient(180deg, rgba(27, 26, 24, 0.9) 0%, rgba(27, 26, 24, 0) 100%);
 }
 
 .land-nav {
@@ -1347,17 +1348,53 @@ button:disabled {
 }
 
 @media (max-width: 720px) {
+  .land-header {
+    gap: 8px;
+  }
+
+  .land-nav {
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
   .land-nav a {
     display: none;
   }
 
+  .land-header .hud-cta {
+    padding: 7px 11px;
+    font-size: 11px;
+  }
+
+  .land-hero {
+    padding-top: calc(max(14px, env(safe-area-inset-top)) + 64px);
+    padding-bottom: max(22px, env(safe-area-inset-bottom));
+  }
+
   .hero-wordmark {
     text-align: left;
-    font-size: clamp(46px, 16vw, 90px);
+    font-size: clamp(46px, 15.5vw, 88px);
   }
 
   .hero-top {
     justify-content: flex-start;
+  }
+
+  .hero-actions {
+    gap: 10px;
+  }
+
+  .hud-cta-lg,
+  .hud-outline-lg {
+    height: 44px;
+    padding: 0 18px;
+    font-size: 12px;
+  }
+
+  .hero-meta {
+    flex-wrap: wrap;
+    gap: 6px 14px;
+    font-size: 10px;
   }
 
   .hero-meta> :nth-child(2) {
@@ -1366,6 +1403,8 @@ button:disabled {
 
   .brand .slash,
   .brand .muted,
+  .brand .ready,
+  .hud-stamp,
   .stamp-caption,
   .hud-bottom>.legend,
   .hud-bottom>.status-center,
@@ -1373,12 +1412,78 @@ button:disabled {
     display: none;
   }
 
+  /* Studio HUD mobile layout — zero horizontal clipping */
+  .hud-top {
+    top: max(12px, env(safe-area-inset-top));
+    gap: 8px;
+  }
+
+  .top-actions {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 5px;
+    flex: 1 1 auto;
+  }
+
+  .top-actions .hud-link,
+  .top-actions .hud-cta {
+    padding: 5px 8px;
+    font-size: 10px;
+  }
+
+  .lang-btn {
+    padding: 5px 7px;
+    font-size: 10px;
+  }
+
+  .compare-panel {
+    top: calc(max(12px, env(safe-area-inset-top)) + 108px);
+    left: var(--pad);
+    right: var(--pad);
+    width: auto;
+    max-width: none;
+    overflow-x: auto;
+  }
+
   .tool-dock {
     right: var(--pad);
     gap: 5px;
+    padding: 6px 8px;
+    font-size: 11px;
   }
 
   .dock-speed input[type="range"] {
     width: 44px;
+  }
+
+  .telemetry {
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    font-size: 10px;
+  }
+
+  /* Modals on narrow screens */
+  .guide-backdrop {
+    padding: 12px;
+  }
+
+  .guide-head,
+  .guide-body,
+  .guide-foot {
+    padding: 14px 16px;
+  }
+
+  .guide-item {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+
+  .guide-grid-2 {
+    grid-template-columns: 1fr;
+  }
+
+  .guide-foot {
+    flex-wrap: wrap;
+    gap: 10px;
   }
 }

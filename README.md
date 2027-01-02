@@ -14,7 +14,7 @@
 **Draw walls, paint mud, and watch ten pathfinding algorithms work across the same 3D grid.**
 
 <p>
-  <a href="https://wheeznt.github.io/pathfinder/">
+  <a href="https://pathfinder-blood.vercel.app/">
     <img src="https://img.shields.io/badge/LIVE_DEMO-OPEN_3D_STUDIO-FFBA19?style=for-the-badge&labelColor=1B1A18" alt="Live Demo" />
   </a>
 </p>
@@ -27,7 +27,7 @@
   <img src="https://img.shields.io/badge/UI-EN_%7C_ID-1B1A18?style=flat-square&labelColor=0C0C0B" alt="English and Indonesian UI" />
 </p>
 
-[Live Demo](https://wheeznt.github.io/pathfinder/) · [Algorithms](#the-10-algorithms) · [Architecture](#under-the-hood) · [Controls](#controls--shortcuts) · [Local Development](#local-development)
+[Live Demo](https://pathfinder-blood.vercel.app/) · [Algorithms](#the-10-algorithms) · [Architecture](#under-the-hood) · [Controls](#controls--shortcuts) · [Local Development](#local-development)
 
 <br />
 
