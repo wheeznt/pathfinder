@@ -122,15 +122,15 @@ export class Board3D {
 
     this.scene = new THREE.Scene()
     this.scene.background = new THREE.Color(STAGE_HEX)
-    this.scene.fog = new THREE.FogExp2(STAGE_HEX, 0.011)
+    this.scene.fog = new THREE.FogExp2(STAGE_HEX, this.isPortrait() ? 0.0045 : 0.011)
 
     this.camera = new THREE.PerspectiveCamera(
       36,
       window.innerWidth / Math.max(1, window.innerHeight),
       0.5,
-      180,
+      240,
     )
-    this.fitDefaultRadius()
+    this.setCameraMode('iso', true)
 
     const hemi = new THREE.HemisphereLight(0xf6f4ee, 0x262420, 0.95)
     this.scene.add(hemi)
@@ -280,22 +280,60 @@ export class Board3D {
     return group
   }
 
-  private fitDefaultRadius(): void {
-    const aspect = window.innerWidth / Math.max(1, window.innerHeight)
-    const base = aspect < 1 ? 52 / Math.max(0.55, aspect) : 34 / Math.min(1.35, Math.max(0.75, aspect / 1.5))
-    this.radius = this.targetRadius = THREE.MathUtils.clamp(base, 26, 62)
+  private isPortrait(): boolean {
+    return window.innerWidth < window.innerHeight
   }
 
-  public setCameraMode(mode: CameraMode): void {
+  private computeFitRadius(mode: CameraMode = this.cameraMode): number {
+    const aspect = window.innerWidth / Math.max(1, window.innerHeight)
+    const tanHalfV = Math.tan(THREE.MathUtils.degToRad(this.camera.fov * 0.5))
+    const tanHalfH = tanHalfV * aspect
+
+    const plinthW = this.cols + 1.2
+    const plinthD = this.rows + 1.2
+
+    if (aspect < 1) {
+      // Portrait mobile: board stands vertically (90° rotated around Y)
+      // Horizontal screen span uses short axis (plinthD); vertical uses long axis (plinthW)
+      const phi = mode === 'top' ? 0.02 : 0.52
+      const twist = mode === 'top' ? 0 : 0.16
+      const boardScreenW = plinthD * Math.cos(twist) + plinthW * Math.sin(twist)
+      const boardScreenH = plinthW * Math.cos(phi) + 1.4 * Math.sin(phi)
+
+      const distH = (boardScreenW * 0.5) / (tanHalfH * 0.9)
+      const distV = (boardScreenH * 0.5) / (tanHalfV * 0.6)
+      const frontBuffer = mode === 'iso' ? (plinthW * 0.18) * Math.sin(phi) : 0
+      return THREE.MathUtils.clamp(Math.max(distH, distV) + frontBuffer, 42, 112)
+    }
+
+    const base = 34 / Math.min(1.35, Math.max(0.75, aspect / 1.5))
+    return THREE.MathUtils.clamp(base, 26, 62)
+  }
+
+  private fitDefaultRadius(immediate = false): void {
+    const r = this.computeFitRadius(this.cameraMode)
+    this.targetRadius = r
+    if (immediate) this.radius = r
+  }
+
+  public setCameraMode(mode: CameraMode, immediate = false): void {
     this.cameraMode = mode
+    const portrait = this.isPortrait()
+
     if (mode === 'top') {
-      this.targetTheta = 0
-      this.targetPhi = 0.04
-      this.targetLook.set(0, 0, 0)
+      this.targetTheta = portrait ? Math.PI / 2 : 0
+      this.targetPhi = portrait ? 0.02 : 0.04
+      this.targetLook.set(portrait ? 1.1 : 0, 0, 0)
     } else {
-      this.targetTheta = -0.34
-      this.targetPhi = 0.78
-      this.targetLook.set(0, 0.2, 0.6)
+      this.targetTheta = portrait ? Math.PI / 2 - 0.16 : -0.34
+      this.targetPhi = portrait ? 0.52 : 0.78
+      this.targetLook.set(portrait ? 1.2 : 0, 0.2, portrait ? 0 : 0.6)
+    }
+
+    this.fitDefaultRadius(immediate)
+    if (immediate) {
+      this.theta = this.targetTheta
+      this.phi = this.targetPhi
     }
   }
 
@@ -305,7 +343,6 @@ export class Board3D {
     this.canvas.style.pointerEvents = enabled ? 'none' : 'auto'
     if (!enabled) {
       this.setCameraMode('iso')
-      this.fitDefaultRadius()
       this.canvas.style.cursor = 'crosshair'
     }
   }
@@ -528,9 +565,12 @@ export class Board3D {
 
       const camEase = 1 - Math.exp(-8 * dt)
       if (this.ambientMode) {
-        const desiredTheta = -0.45 + elapsed * 0.09 + this.scrollProgress * 1.15
-        const desiredPhi = 0.88 - this.scrollProgress * 0.34
-        const desiredRadius = 35 - this.scrollProgress * 6
+        const portrait = this.isPortrait()
+        const baseTheta = portrait ? Math.PI / 2 - 0.25 : -0.45
+        const baseRadius = portrait ? this.computeFitRadius('iso') * 0.88 : 35
+        const desiredTheta = baseTheta + elapsed * 0.09 + this.scrollProgress * 1.15
+        const desiredPhi = (portrait ? 0.66 : 0.88) - this.scrollProgress * 0.28
+        const desiredRadius = baseRadius - this.scrollProgress * (portrait ? 10 : 6)
         this.theta += (desiredTheta - this.theta) * (1 - Math.exp(-3.5 * dt))
         this.phi += (desiredPhi - this.phi) * (1 - Math.exp(-4 * dt))
         this.radius += (desiredRadius - this.radius) * (1 - Math.exp(-4 * dt))
@@ -766,7 +806,7 @@ export class Board3D {
       'wheel',
       (e) => {
         e.preventDefault()
-        this.targetRadius = THREE.MathUtils.clamp(this.targetRadius + e.deltaY * 0.025, 16, 68)
+        this.targetRadius = THREE.MathUtils.clamp(this.targetRadius + e.deltaY * 0.025, 16, 118)
       },
       { passive: false },
     )
@@ -775,6 +815,12 @@ export class Board3D {
       this.camera.aspect = window.innerWidth / Math.max(1, window.innerHeight)
       this.camera.updateProjectionMatrix()
       this.renderer.setSize(window.innerWidth, window.innerHeight, false)
+      if (this.scene.fog instanceof THREE.FogExp2) {
+        this.scene.fog.density = this.isPortrait() ? 0.0045 : 0.011
+      }
+      if (!this.ambientMode) {
+        this.setCameraMode(this.cameraMode)
+      }
     })
   }
 
