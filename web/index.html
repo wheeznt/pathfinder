@@ -558,14 +558,25 @@
     <aside id="chaseDock" class="tool-dock chase-dock" hidden aria-label="Chase mode controls">
       <span class="chase-live"><i class="dot-live"></i><span data-i18n="chase.live">CHASE MODE</span></span>
       <span class="dock-sep" aria-hidden="true"></span>
-      <span><span data-i18n="chase.score">SCORE</span> <strong id="chaseScore" class="amber">00</strong></span>
-      <span class="dot">·</span>
-      <span><span data-i18n="chase.best">BEST</span> <strong id="chaseBest">00</strong></span>
+      <span class="chase-scores">
+        <span><span data-i18n="chase.score">SCORE</span> <strong id="chaseScore" class="amber">00</strong></span>
+        <span class="dot">·</span>
+        <span><span data-i18n="chase.best">BEST</span> <strong id="chaseBest">00</strong></span>
+      </span>
       <span class="dock-sep" aria-hidden="true"></span>
       <span class="muted" data-i18n="chase.controls">WASD / ARROWS MOVE · COLLECT AMBER · AVOID RED HUNTER</span>
       <span class="dock-sep" aria-hidden="true"></span>
       <button id="chaseStopBtn" type="button" class="dock-btn" data-i18n="cg.exitEsc">EXIT [ESC]</button>
     </aside>
+
+    <!-- Mobile Touch D-Pad (shown in Chase Mode on mobile / touch screens) -->
+    <div id="chaseDpad" class="chase-dpad" hidden role="group" aria-label="Chase directional pad">
+      <button type="button" class="dpad-btn dpad-up" data-dir="up" aria-label="Move up">▲</button>
+      <button type="button" class="dpad-btn dpad-left" data-dir="left" aria-label="Move left">◀</button>
+      <span class="dpad-center" aria-hidden="true"></span>
+      <button type="button" class="dpad-btn dpad-right" data-dir="right" aria-label="Move right">▶</button>
+      <button type="button" class="dpad-btn dpad-down" data-dir="down" aria-label="Move down">▼</button>
+    </div>
 
     <!-- Subtle Hovered Cell Coordinate Readout -->
     <div id="cellReadout" class="cell-readout" aria-hidden="true">

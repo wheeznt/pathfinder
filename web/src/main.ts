@@ -103,6 +103,7 @@ async function bootstrap(): Promise<void> {
 
   const toolDock = mustEl<HTMLElement>('toolDock')
   const chaseDock = mustEl<HTMLElement>('chaseDock')
+  const chaseDpad = mustEl<HTMLElement>('chaseDpad')
   const chaseScoreEl = mustEl<HTMLElement>('chaseScore')
   const chaseBestEl = mustEl<HTMLElement>('chaseBest')
   const chaseStopBtn = mustEl<HTMLButtonElement>('chaseStopBtn')
@@ -689,6 +690,7 @@ async function bootstrap(): Promise<void> {
     algoPicker.hidden = true
     toolDock.hidden = true
     chaseDock.hidden = false
+    chaseDpad.hidden = false
     chaseOverlay.hidden = true
     runBtn.disabled = true
     compareBtn.disabled = true
@@ -727,6 +729,8 @@ async function bootstrap(): Promise<void> {
     algoPicker.hidden = false
     toolDock.hidden = false
     chaseDock.hidden = true
+    chaseDpad.hidden = true
+    stopDpadRepeat()
     chaseOverlay.hidden = true
     runBtn.disabled = false
     compareBtn.disabled = false
@@ -736,6 +740,54 @@ async function bootstrap(): Promise<void> {
     resetStats()
     syncAlgoUI()
     cellReadout.textContent = t(lang, 'studio.hintIdle')
+  }
+
+  type ScreenDir = 'up' | 'down' | 'left' | 'right'
+
+  function movePlayerByScreenDir(dir: ScreenDir): void {
+    const portrait = window.innerWidth < window.innerHeight
+    if (portrait) {
+      // Portrait camera is rotated +90° (Start at top / -X, Goal at bottom / +X)
+      if (dir === 'up') movePlayer(0, -1)
+      else if (dir === 'down') movePlayer(0, 1)
+      else if (dir === 'left') movePlayer(1, 0)
+      else movePlayer(-1, 0)
+    } else {
+      if (dir === 'up') movePlayer(-1, 0)
+      else if (dir === 'down') movePlayer(1, 0)
+      else if (dir === 'left') movePlayer(0, -1)
+      else movePlayer(0, 1)
+    }
+  }
+
+  // Mobile Touch D-Pad (tap or press-and-hold)
+  let dpadRepeatTimer: number | null = null
+  const stopDpadRepeat = (btn?: HTMLButtonElement): void => {
+    if (dpadRepeatTimer !== null) {
+      clearInterval(dpadRepeatTimer)
+      dpadRepeatTimer = null
+    }
+    if (btn) {
+      btn.classList.remove('is-pressed')
+    } else {
+      chaseDpad.querySelectorAll('.dpad-btn.is-pressed').forEach((el) => el.classList.remove('is-pressed'))
+    }
+  }
+
+  const dpadBtns = chaseDpad.querySelectorAll<HTMLButtonElement>('.dpad-btn')
+  for (const btn of dpadBtns) {
+    const dir = btn.dataset.dir as ScreenDir
+    btn.addEventListener('pointerdown', (e) => {
+      e.preventDefault()
+      btn.setPointerCapture(e.pointerId)
+      stopDpadRepeat()
+      btn.classList.add('is-pressed')
+      movePlayerByScreenDir(dir)
+      dpadRepeatTimer = window.setInterval(() => movePlayerByScreenDir(dir), 115)
+    })
+    btn.addEventListener('pointerup', () => stopDpadRepeat(btn))
+    btn.addEventListener('pointercancel', () => stopDpadRepeat(btn))
+    btn.addEventListener('lostpointercapture', () => stopDpadRepeat(btn))
   }
 
   function movePlayer(dr: number, dc: number): void {

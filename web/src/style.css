@@ -1135,6 +1135,82 @@ button:disabled {
   border-color: rgba(240, 84, 79, 0.45);
 }
 
+.chase-scores {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Touch D-Pad for Mobile Chase Mode */
+.chase-dpad {
+  position: fixed;
+  right: var(--pad);
+  bottom: calc(max(16px, env(safe-area-inset-bottom)) + 44px);
+  display: none;
+  grid-template-columns: repeat(3, 46px);
+  grid-template-rows: repeat(3, 46px);
+  gap: 4px;
+  z-index: 6;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.dpad-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(237, 236, 231, 0.28);
+  background: rgba(27, 26, 24, 0.9);
+  backdrop-filter: blur(10px);
+  color: var(--paper);
+  font-size: 14px;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.1s var(--ease), color 0.1s var(--ease), border-color 0.1s var(--ease);
+}
+
+.dpad-btn:active,
+.dpad-btn.is-pressed {
+  background: var(--amber);
+  border-color: var(--amber);
+  color: var(--ink);
+}
+
+.dpad-up {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.dpad-left {
+  grid-column: 1;
+  grid-row: 2;
+}
+
+.dpad-center {
+  grid-column: 2;
+  grid-row: 2;
+  border: 1px solid rgba(237, 236, 231, 0.12);
+  background: rgba(27, 26, 24, 0.45);
+}
+
+.dpad-right {
+  grid-column: 3;
+  grid-row: 2;
+}
+
+.dpad-down {
+  grid-column: 2;
+  grid-row: 3;
+}
+
+@media (max-width: 960px), (pointer: coarse) {
+  .chase-dpad {
+    display: grid;
+  }
+}
+
 .chase-live {
   display: inline-flex;
   align-items: center;
@@ -1450,6 +1526,19 @@ button:disabled {
     gap: 5px;
     padding: 6px 8px;
     font-size: 11px;
+  }
+
+  .chase-dock {
+    right: auto;
+    max-width: calc(100vw - var(--pad) * 2 - 158px);
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    padding: 8px 10px;
+  }
+
+  .chase-dock .dock-sep {
+    display: none;
   }
 
   .dock-speed input[type="range"] {
